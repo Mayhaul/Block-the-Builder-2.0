@@ -1,3 +1,10 @@
+Maintain a consistent format for every architectural decision:
+- Decision
+- Context / Problem
+- Chosen Approach
+- Reasoning
+- Trade-offs
+
 Decision 1:
 {add an image of the HLD here showing the distinction}
 
