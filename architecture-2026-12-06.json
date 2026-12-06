@@ -1,0 +1,331 @@
+{
+  "nodes": [
+    {
+      "id": "node-1001",
+      "type": "simNode",
+      "position": {
+        "x": 528.1529815714108,
+        "y": 185.6669323258338
+      },
+      "data": {
+        "componentType": "client",
+        "config": {
+          "label": "Client (REACT)",
+          "qpsLimit": 10000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 140,
+        "height": 70
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node-1002",
+      "type": "simNode",
+      "position": {
+        "x": 920.0045741552552,
+        "y": 316.38920507115023
+      },
+      "data": {
+        "componentType": "appServer",
+        "config": {
+          "label": "App Server (EXPRESS)",
+          "qpsLimit": 10000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 180,
+        "height": 95
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node-1003",
+      "type": "textNode",
+      "position": {
+        "x": 729.8766740175677,
+        "y": 301.38179902101973
+      },
+      "selected": false,
+      "data": {
+        "text": "Req, Res",
+        "fontSize": 14,
+        "w": 72,
+        "h": null,
+        "rotation": 0,
+        "color": "#e9ecef",
+        "opacity": 100,
+        "align": "left",
+        "fontFamily": "sans",
+        "isWidthFixed": false,
+        "incomingQps": 0,
+        "simMode": false
+      },
+      "style": {
+        "overflow": "visible",
+        "background": "transparent",
+        "border": "none"
+      },
+      "measured": {
+        "width": 72,
+        "height": 29
+      },
+      "dragging": false
+    },
+    {
+      "id": "node-1004",
+      "type": "textNode",
+      "position": {
+        "x": 680.8491557386834,
+        "y": 82.84956948622332
+      },
+      "selected": false,
+      "data": {
+        "text": "REQUESTS:-\n1.GENERATE STRUCTURE\n2.CHAT\n3.DIFFERENT PAGE CONTENTS\n4.GENERATE GEOMETERY ",
+        "fontSize": 14,
+        "w": 224,
+        "h": null,
+        "rotation": 0,
+        "color": "#e9ecef",
+        "opacity": 100,
+        "align": "left",
+        "fontFamily": "sans",
+        "isWidthFixed": false,
+        "incomingQps": 0,
+        "simMode": false
+      },
+      "style": {
+        "overflow": "visible",
+        "background": "transparent",
+        "border": "none"
+      },
+      "measured": {
+        "width": 224,
+        "height": 113
+      },
+      "dragging": false
+    },
+    {
+      "id": "node-1005",
+      "type": "simNode",
+      "position": {
+        "x": 1092.1197650407053,
+        "y": 477.53624758536
+      },
+      "data": {
+        "componentType": "appServer",
+        "config": {
+          "label": "CHAT MICROSERVICE  (LangChain & FastAPI)",
+          "qpsLimit": 10000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 180,
+        "height": 134
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node-1006",
+      "type": "simNode",
+      "position": {
+        "x": 1128.964651094754,
+        "y": 702.3949271119121
+      },
+      "data": {
+        "componentType": "appServer",
+        "config": {
+          "label": "GENERATE GEOMETRY (LangChain & FastAPI)",
+          "qpsLimit": 10000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 180,
+        "height": 134
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node-1007",
+      "type": "simNode",
+      "position": {
+        "x": 626.1855685407785,
+        "y": 770.8661247039139
+      },
+      "data": {
+        "componentType": "appServer",
+        "config": {
+          "label": "GENERATOR PYTHON SERVER",
+          "qpsLimit": 2000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 180,
+        "height": 115
+      },
+      "selected": false,
+      "dragging": false
+    },
+    {
+      "id": "node-1008",
+      "type": "simNode",
+      "position": {
+        "x": 267.1200462998057,
+        "y": 506.1903071938028
+      },
+      "data": {
+        "componentType": "database",
+        "config": {
+          "label": "Database",
+          "qpsLimit": 3000,
+          "replicas": 1
+        }
+      },
+      "measured": {
+        "width": 120,
+        "height": 120
+      },
+      "selected": false,
+      "dragging": false
+    }
+  ],
+  "edges": [
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1001",
+      "sourceHandle": "right",
+      "target": "node-1002",
+      "targetHandle": "left",
+      "data": {
+        "pct": 30
+      },
+      "id": "xy-edge__node-1001right-node-1002left"
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1002",
+      "sourceHandle": "right",
+      "target": "node-1005",
+      "targetHandle": "left",
+      "data": {
+        "pct": 50
+      },
+      "id": "xy-edge__node-1002right-node-1005left"
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1005",
+      "sourceHandle": "right",
+      "target": "node-1002",
+      "targetHandle": "left",
+      "data": {
+        "pct": 50
+      },
+      "id": "xy-edge__node-1005right-node-1002left"
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1005",
+      "sourceHandle": "right",
+      "target": "node-1006",
+      "targetHandle": "left",
+      "data": {
+        "pct": 55
+      },
+      "id": "xy-edge__node-1005right-node-1006left"
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1007",
+      "sourceHandle": "right",
+      "target": "node-1006",
+      "targetHandle": "left",
+      "data": {
+        "pct": 50
+      },
+      "id": "xy-edge__node-1007right-node-1006left",
+      "selected": false
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1008",
+      "sourceHandle": "right",
+      "target": "node-1002",
+      "targetHandle": "left",
+      "data": {
+        "pct": 50
+      },
+      "id": "xy-edge__node-1008right-node-1002left",
+      "selected": false
+    },
+    {
+      "type": "simEdge",
+      "markerEnd": {
+        "type": "arrow",
+        "width": 16,
+        "height": 12,
+        "color": "#334155"
+      },
+      "source": "node-1002",
+      "sourceHandle": "right",
+      "target": "node-1007",
+      "targetHandle": "left",
+      "data": {
+        "pct": 50
+      },
+      "id": "xy-edge__node-1002right-node-1007left"
+    }
+  ],
+  "viewport": {
+    "x": 282.5689534521081,
+    "y": 40.29940259502217,
+    "zoom": 0.6179947309622632
+  },
+  "version": "1.0"
+}
