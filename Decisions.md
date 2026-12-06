@@ -1,0 +1,5 @@
+Decision 1:
+{add an image of the HLD here showing the distinction}
+
+We used Hierarchical Microservices Architecture and below is the reason:
+let a main server X and 3 microservices a,b,c, b and c cannot be called independently. if a is called then b and c has to be called else none of them will be called. A->B->C.
