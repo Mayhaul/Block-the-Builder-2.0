@@ -15,7 +15,7 @@ Descision 2:
 We use express for the main server because of its simplicity and vastness while we use fastAPI for microservices because langchain and it would fit in the same environment. express and fastapi can talk with each other through JSON.
 
 Descision 3:
-To improve the creativity of the strcutures we have converged to 3 actions till now:
+To improve the creativity of the strcutures we have converged to 4 actions till now:
 1. chat with the user first so the prompt gets more personaized.
 2. add self evaluation loop to keep the edges tight.
 3. add vast kinds of generator tools that can help it build more precisely.
