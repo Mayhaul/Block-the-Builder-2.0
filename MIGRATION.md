@@ -1,0 +1,3 @@
+Changing the core architecture of the application from a single flow manual pipeline to a self evaluating loop of chains which can understand the users intent first and then forward the context to the LLM which then plans and evaluates and corrects its reasoning so it improves on the UX and creativity of the designed structure.
+
+Below i will adress the major issues breifly due to which i decided to change the entire architecture of this application.
