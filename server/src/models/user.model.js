@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
     {
@@ -49,6 +49,23 @@ const userSchema = new mongoose.Schema(
         lastLogin: {
             type: Date,
             default: null
+        },
+
+        preferences: {
+            preferredMinecraftVersion: {
+                type: String,
+                default: "1.20.1"
+            },
+
+            preferredStyle: {
+                type: String,
+                default: ""
+            },
+
+            preferredMaterials: {
+                type: [String],
+                default: []
+            }
         }
     },
     {
@@ -58,4 +75,4 @@ const userSchema = new mongoose.Schema(
 
 const User = mongoose.model("User", userSchema);
 
-module.exports = User;
+export default User;

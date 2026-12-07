@@ -64,7 +64,7 @@ Descision 3:
 
     Descision 5:
         When a user tells us to generate some structure.. lets say a casle. now a castle has many attributes like different decoration blocks, diff walls, diff roofs, diff stairs etc. So instead of generating the structure right away we will try to break down a structure into smaller structural components. 
-        
+
         How would we do that?
 
         1. LLM 1 (Chat microservice):
@@ -80,3 +80,7 @@ Descision 3:
             -it simply puts the given blocks inplace of the coords given, ofc according to the primitive thats being called.
             -after building it stored the schem to cloud storage and sends back a ref to its object in cloud to express so it can store it into the database, linked to the user who made it.
         4. Finally you can download it from the client side. (internally hits database and fetches from the ref id and then lets you download).    
+
+    Descision 6:
+        Schema designs. add it later.
+        tho its inspired from: https://www.mongodb.com/company/blog/mongodb/6-rules-of-thumb-for-mongodb-schema-design

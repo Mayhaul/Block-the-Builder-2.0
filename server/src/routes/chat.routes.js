@@ -3,11 +3,32 @@ const router = express.Router();
 
 
 router.get('/', (req, res)=>{
-    res.send("Hello! this is the chat page module")
+    res.send("get user's conversations");
 })
 
-router.get('/history', (req,res)=>{
-    // hit the DB for chat history and send it back to react so it can render it in the sidebar.
+router.post('/',(req,res)=>{
+    res.send("create a convo");
+})
+
+router.get('/:id', (req,res)=>{
+    res.send("sending chat with that id");
+})
+
+router.post('/:id', (req,res)=>{
+    res.send('delete that chat');
+})
+
+router.post('/messages', (req,res)=>{
+    res.send('send message');
+})
+
+router.post('/regenerate', (req,res)=>{
+    res.send('regenerate AI response');
+})
+
+
+router.post('/:id/specification', (req,res)=>{
+    res.send('Save edited specification');
 })
 
 

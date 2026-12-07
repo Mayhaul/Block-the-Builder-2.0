@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const messageSchema = new mongoose.Schema(
     {
@@ -10,14 +10,13 @@ const messageSchema = new mongoose.Schema(
 
         role: {
             type: String,
-            enum: ["user", "assistant", "system"],
+            enum: ["user", "assistant", "system", "tool"],
             required: true
         },
 
         content: {
             type: String,
-            required: true,
-            trim: true
+            required: true
         },
 
         status: {
@@ -31,16 +30,23 @@ const messageSchema = new mongoose.Schema(
                 fileUrl: String,
                 fileType: String
             }
-        ]
+        ],
+
+        metadata: {
+            toolName: String,
+            toolCallId: String
+        }
     },
     {
         timestamps: true
     }
 );
 
-// Retrieve messages chronologically
-messageSchema.index({ conversationId: 1, createdAt: 1 });
+messageSchema.index({
+    conversationId: 1,
+    createdAt: 1
+});
 
 const Message = mongoose.model("Message", messageSchema);
 
-module.exports = Message;
+export default Message;
