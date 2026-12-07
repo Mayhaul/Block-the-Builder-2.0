@@ -61,3 +61,22 @@ Descision 3:
 
     Hence, we pick option 2.
     Express owns persistence metadata; Python owns artifact generation and upload.
+
+    Descision 5:
+        When a user tells us to generate some structure.. lets say a casle. now a castle has many attributes like different decoration blocks, diff walls, diff roofs, diff stairs etc. So instead of generating the structure right away we will try to break down a structure into smaller structural components. 
+        
+        How would we do that?
+
+        1. LLM 1 (Chat microservice):
+            it will chat with the user for a while until the user is convinced that it is now what they desire.
+            it will also have in its system prompt to divide the problem into a set of components (the broad terms would be predefined so that we dont later have a problem when actually implementing those structures. we must have those tools).
+            then we invoke the next microservice.
+        2. LLM 2 (Geometry microservice):
+            - it will look at the instructions that the prev ms sent it.
+            - it will look at all the different components and decide which component goes where and assigns them a relative coordinate so it combines into one single structure.
+            - it then thinks how every component should be made. what primitives/tools should be used to make that smaller component at its defined coordinate.
+            Then it invokes the final microservice.
+        3. Builder microservice:
+            -it simply puts the given blocks inplace of the coords given, ofc according to the primitive thats being called.
+            -after building it stored the schem to cloud storage and sends back a ref to its object in cloud to express so it can store it into the database, linked to the user who made it.
+        4. Finally you can download it from the client side. (internally hits database and fetches from the ref id and then lets you download).    
