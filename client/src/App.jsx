@@ -15,6 +15,7 @@ import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import Dashboard from './pages/Dashboard';
 import Workspace from './pages/Workspace';
+import NewStructure from './pages/NewStructure';
 import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Settings from './pages/Settings';
@@ -63,6 +64,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/workspace/new" element={<NewStructure />} />
             <Route path="/workspace" element={<Workspace />} />
             <Route path="/workspace/:conversationId" element={<Workspace />} />
             <Route path="/projects" element={<Projects />} />
