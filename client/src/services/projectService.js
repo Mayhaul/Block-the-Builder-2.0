@@ -8,15 +8,17 @@ const STATUS = { queued: 'processing', pending: 'processing', running: 'processi
 export const normalizeProject = (p) => {
   const spec = normalizeSpec(p.specification || p.spec);
   const status = (p.status || p.latestGeneration?.status || 'draft').toLowerCase();
+  const id = p.id || p._id;
   return {
-    id: p.id || p._id,
+    id,
     name: p.name || spec?.name || 'Untitled structure',
     status: STATUS[status] || status,
     createdAt: p.createdAt,
     thumbnailUrl: p.thumbnailUrl || p.thumbnail || null,
     specification: spec,
     dimensions: spec?.dimensions || p.dimensions || p.latestGeneration?.dimensions || null,
-    conversationId: p.conversationId || null,
+    // A project's Mongo _id is also its conversation ID.
+    conversationId: p.conversationId || id || null,
     downloadUrl: p.downloadUrl || p.file?.url || null,
     fileName: p.file?.name || null,
     fileSize: p.file?.size || null,
