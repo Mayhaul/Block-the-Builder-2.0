@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 const messageSchema = new mongoose.Schema(
     {
-        // Project._id is also the conversation ID.
+        // Project._id identifies the chat and its messages.
         projectId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Project",
@@ -18,7 +18,7 @@ const messageSchema = new mongoose.Schema(
         role: {
             type: String,
             enum: ["user", "assistant", "system", "tool"],
-            // required: true
+            required: true
         },
 
         content: {
@@ -50,7 +50,7 @@ const messageSchema = new mongoose.Schema(
 );
 
 messageSchema.index({
-    conversationId: 1,
+    projectId: 1,
     createdAt: 1
 });
 
