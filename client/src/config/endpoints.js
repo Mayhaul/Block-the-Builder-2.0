@@ -1,40 +1,33 @@
-// ENDPOINT PLACEHOLDERS
-// ---------------------------------------------------------------------------
-// None of these contracts are finalized. Every path can be overridden through
-// a VITE_EP_* variable, and every service normalizes responses in one place so
-// that adjusting to the real Express contract only touches src/services/*.
-// All paths are relative to API_BASE_URL (the Express server).
-// ---------------------------------------------------------------------------
 const ep = (key, fallback) => import.meta.env[key] || fallback;
 
 export const ENDPOINTS = {
   auth: {
-    login: ep('VITE_EP_AUTH_LOGIN', '/auth/login'), // PLACEHOLDER
-    register: ep('VITE_EP_AUTH_REGISTER', '/auth/register'), // PLACEHOLDER
-    logout: ep('VITE_EP_AUTH_LOGOUT', '/auth/logout'), // PLACEHOLDER
-    me: ep('VITE_EP_AUTH_ME', '/auth/me'), // PLACEHOLDER
-    forgotPassword: ep('VITE_EP_AUTH_FORGOT', '/auth/forgot-password'), // PLACEHOLDER
-    changePassword: ep('VITE_EP_AUTH_CHANGE_PASSWORD', '/auth/change-password'), // PLACEHOLDER
-    updateProfile: ep('VITE_EP_AUTH_PROFILE', '/auth/profile'), // PLACEHOLDER
+    login: ep('VITE_EP_AUTH_LOGIN', '/api/auth/login'),
+    register: ep('VITE_EP_AUTH_REGISTER', '/api/auth/register'),
+    logout: ep('VITE_EP_AUTH_LOGOUT', '/api/auth/logout'),
+    me: ep('VITE_EP_AUTH_ME', '/api/auth/me'),
+    forgotPassword: ep('VITE_EP_AUTH_FORGOT', '/api/auth/forgot-password'),
+    changePassword: ep('VITE_EP_AUTH_CHANGE_PASSWORD', '/api/auth/change-password'),
+    updateProfile: ep('VITE_EP_AUTH_PROFILE', '/api/auth/profile'),
   },
   chat: {
-    conversations: ep('VITE_EP_CHAT_CONVERSATIONS', '/chat/conversations'), // PLACEHOLDER
-    conversation: (id) => `${ep('VITE_EP_CHAT_CONVERSATIONS', '/chat/conversations')}/${id}`, // PLACEHOLDER
-    sendMessage: ep('VITE_EP_CHAT_SEND', '/chat/messages'), // PLACEHOLDER
-    regenerate: ep('VITE_EP_CHAT_REGENERATE', '/chat/regenerate'), // PLACEHOLDER
-    specification: (id) => `${ep('VITE_EP_CHAT_CONVERSATIONS', '/chat/conversations')}/${id}/specification`, // PLACEHOLDER
+    conversations: ep('VITE_EP_CHAT_CONVERSATIONS', '/api/chat/conversations'),
+    conversation: (id) => `${ep('VITE_EP_CHAT_CONVERSATIONS', '/api/chat/conversations')}/${id}`,
+    sendMessage: ep('VITE_EP_CHAT_SEND', '/api/chat/messages'),
+    regenerate: ep('VITE_EP_CHAT_REGENERATE', '/api/chat/regenerate'),
+    specification: (id) => `${ep('VITE_EP_CHAT_CONVERSATIONS', '/api/chat/conversations')}/${id}/specification`,
   },
   projects: {
-    list: ep('VITE_EP_PROJECTS', '/projects'), // PLACEHOLDER
-    detail: (id) => `${ep('VITE_EP_PROJECTS', '/projects')}/${id}`, // PLACEHOLDER
-    download: (id) => `${ep('VITE_EP_PROJECTS', '/projects')}/${id}/download`, // PLACEHOLDER
-    regenerate: (id) => `${ep('VITE_EP_PROJECTS', '/projects')}/${id}/regenerate`, // PLACEHOLDER
+    list: ep('VITE_EP_PROJECTS', '/api/projects'),
+    detail: (id) => `${ep('VITE_EP_PROJECTS', '/api/projects')}/${id}`,
+    download: (id) => `${ep('VITE_EP_PROJECTS', '/api/projects')}/${id}/download`,
+    regenerate: (id) => `${ep('VITE_EP_PROJECTS', '/api/projects')}/${id}/regenerate`,
   },
   generation: {
-    start: ep('VITE_EP_GENERATION_START', '/generation/jobs'), // PLACEHOLDER
-    status: (jobId) => `${ep('VITE_EP_GENERATION_START', '/generation/jobs')}/${jobId}`, // PLACEHOLDER
+    start: ep('VITE_EP_GENERATION_START', '/api/generation/jobs'),
+    status: (jobId) => `${ep('VITE_EP_GENERATION_START', '/api/generation/jobs')}/${jobId}`,
   },
   gallery: {
-    list: ep('VITE_EP_GALLERY', '/gallery'), // PLACEHOLDER
+    list: ep('VITE_EP_GALLERY', '/api/gallery'),
   },
 };
