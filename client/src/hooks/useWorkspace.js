@@ -8,7 +8,7 @@ export default function useWorkspace(projectId) {
   const navigate = useNavigate();
   const [conversations, setConversations] = useState([]);
   const [list, setList] = useState({ loaded: false, loading: true, error: '' });
-  const [activeProjectId, setActiveId] = useState(null);
+  const [activeId, setActiveId] = useState(null);
   const [activeTitle, setActiveTitle] = useState('');
   const [messages, setMessages] = useState([]);
   const [spec, setSpec] = useState(null);
