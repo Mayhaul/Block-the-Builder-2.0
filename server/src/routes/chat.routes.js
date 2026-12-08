@@ -1,134 +1,209 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Project from '../models/project.model.js';
 import Message from '../models/message.model.js';
+import BuildSpecification from '../models/specs.model.js';
+import GenerationJob from '../models/generation.model.js';
 
 const router = express.Router();
 
 const requireAuth = (req, res) => {
     if (!req.user) {
-        res.status(401).json({ success: false, message: 'Not logged in' });
+        res.status(401).json({ success: false, message: 'Not logged in.' });
         return false;
     }
     return true;
 };
 
-// Each project owns one chat, identified by Project._id.
+const validId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const conversationDTO = (project) => ({
+    id: project._id,
+    projectId: project._id,
+    title: project.name,
+    name: project.name,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt
+});
+
+// A project is the single source of identity for its chat.
 router.get('/conversations', async (req, res, next) => {
     if (!requireAuth(req, res)) return;
-
     try {
-        const projects = await Project.find({
-            userId: req.user._id,
-            isDeleted: false
-        })
-            .select('_id name updatedAt createdAt')
+        const projects = await Project.find({ userId: req.user._id, isDeleted: false })
+            .select('_id name createdAt updatedAt')
             .sort({ updatedAt: -1 })
             .lean();
 
         return res.status(200).json({
             success: true,
-            conversations: projects.map(project => ({
-                id: project._id,
-                projectId: project._id,
-                title: project.name,
-                createdAt: project.createdAt,
-                updatedAt: project.updatedAt
-            }))
+            conversations: projects.map(conversationDTO)
         });
     } catch (error) {
         next(error);
     }
 });
 
-// Load the project's full persisted chat history.
-router.get('/conversations/:id', async (req, res, next) => {
+router.get('/conversations/:projectId', async (req, res, next) => {
     if (!requireAuth(req, res)) return;
+    if (!validId(req.params.projectId)) {
+        return res.status(400).json({ success: false, message: 'Invalid project ID.' });
+    }
 
     try {
         const project = await Project.findOne({
-            _id: req.params.id,
+            _id: req.params.projectId,
             userId: req.user._id,
             isDeleted: false
         }).lean();
 
-        if (!project) {
-            return res.status(404).json({
-                success: false,
-                message: 'Project not found'
-            });
-        }
+        if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
 
-        const messages = await Message.find({
-            projectId: project._id,
-            userId: req.user._id
-        })
-            .sort({ createdAt: 1, _id: 1 })
-            .lean();
+        const [messages, specification, job] = await Promise.all([
+            Message.find({ projectId: project._id, userId: req.user._id })
+                .sort({ createdAt: 1, _id: 1 })
+                .lean(),
+            BuildSpecification.findOne({ projectId: project._id })
+                .sort({ version: -1 })
+                .lean(),
+            GenerationJob.findOne({ projectId: project._id, userId: req.user._id })
+                .sort({ createdAt: -1 })
+                .lean()
+        ]);
 
         return res.status(200).json({
             success: true,
-            conversation: {
-                id: project._id,
-                projectId: project._id,
-                title: project.name,
-                createdAt: project.createdAt,
-                updatedAt: project.updatedAt
-            },
-            messages
+            conversation: conversationDTO(project),
+            messages,
+            specification,
+            job
         });
     } catch (error) {
         next(error);
     }
 });
 
+// Save a user's chat message. AI responses will be added when the Chat MS is integrated.
 router.post('/messages', async (req, res, next) => {
+    if (!requireAuth(req, res)) return;
+
     try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Not logged in'
-            });
-        }
-        
-        console.log(req.body);
-
         const { projectId, content } = req.body;
+        const messageContent = typeof content === 'string' ? content.trim() : '';
 
-        if (!projectId || !content?.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: 'Project ID and content are required'
+        if (projectId && !validId(projectId)) {
+            return res.status(400).json({ success: false, message: 'Invalid project ID.' });
+        }
+        if (!messageContent || messageContent.length > 10000) {
+            return res.status(400).json({ success: false, message: 'Message is required and must be 10,000 characters or fewer.' });
+        }
+
+        let project;
+        if (projectId) {
+            project = await Project.findOne({
+                _id: projectId,
+                userId: req.user._id,
+                isDeleted: false
+            });
+            if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
+        } else {
+            project = await Project.create({
+                userId: req.user._id,
+                name: messageContent.slice(0, 80) || 'Untitled build'
             });
         }
 
-        // Verify project ownership. LATER TURN INTO AUTH MIDDLEWARE.
-        const project = await Project.findOne({
-            _id: projectId,
-            userId: req.user._id
-        });
-
-        if (!project) {
-            return res.status(404).json({
-                success: false,
-                message: 'Project not found'
-            });
-        }
-
-        // Persist user message
         const message = await Message.create({
             projectId: project._id,
             userId: req.user._id,
             role: 'user',
-            content: content.trim()
+            content: messageContent
         });
+
+        project.updatedAt = new Date();
+        await project.save();
 
         return res.status(201).json({
             success: true,
+            conversation: conversationDTO(project),
             message
         });
+    } catch (error) {
+        next(error);
+    }
+});
 
-    } catch (err) {
-        next(err);
+// Save the current editable specification. A changed specification creates a new version.
+router.put('/conversations/:projectId/specification', async (req, res, next) => {
+    if (!requireAuth(req, res)) return;
+    if (!validId(req.params.projectId)) {
+        return res.status(400).json({ success: false, message: 'Invalid project ID.' });
+    }
+
+    try {
+        const project = await Project.findOne({
+            _id: req.params.projectId,
+            userId: req.user._id,
+            isDeleted: false
+        });
+        if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
+
+        const input = req.body.specification;
+        if (!input || typeof input !== 'object' || Array.isArray(input)) {
+            return res.status(400).json({ success: false, message: 'A valid specification is required.' });
+        }
+
+        const specificationData = {
+            name: String(input.name || '').trim(),
+            type: String(input.type || 'Building').trim(),
+            style: String(input.style || 'Other').trim(),
+            dimensions: {
+                width: Number(input.dimensions?.width) || 0,
+                height: Number(input.dimensions?.height) || 0,
+                length: Number(input.dimensions?.length) || 0
+            },
+            complexity: String(input.complexity || 'Medium'),
+            materials: Array.isArray(input.materials) ? input.materials.map(String) : [],
+            components: Array.isArray(input.components) ? input.components.map((item) => typeof item === 'string' ? item : String(item.name || item.type || '')) : [],
+            instructions: String(input.instructions || '')
+        };
+
+        let latest = await BuildSpecification.findOne({ projectId: project._id }).sort({ version: -1 });
+        if (latest) {
+            Object.assign(latest, specificationData);
+            await latest.save();
+        } else {
+            latest = await BuildSpecification.create({
+                projectId: project._id,
+                version: 1,
+                ...specificationData
+            });
+        }
+
+        project.updatedAt = new Date();
+        await project.save();
+
+        return res.status(200).json({ success: true, specification: latest });
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.delete('/conversations/:projectId', async (req, res, next) => {
+    if (!requireAuth(req, res)) return;
+    if (!validId(req.params.projectId)) {
+        return res.status(400).json({ success: false, message: 'Invalid project ID.' });
+    }
+    try {
+        const project = await Project.findOneAndUpdate(
+            { _id: req.params.projectId, userId: req.user._id, isDeleted: false },
+            { $set: { isDeleted: true } },
+            { new: true }
+        );
+        if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
+        return res.status(200).json({ success: true, message: 'Project chat deleted.' });
+    } catch (error) {
+        next(error);
     }
 });
 
