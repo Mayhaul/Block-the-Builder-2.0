@@ -37,8 +37,9 @@ const generationJobSchema = new mongoose.Schema(
         },
 
         conversationId: {
+            // Project._id is the conversation ID.
             type: mongoose.Schema.Types.ObjectId,
-            ref: "Conversation",
+            ref: "Project",
             required: true
         },
 
