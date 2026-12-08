@@ -1,35 +1,84 @@
-import express from 'express'
+import express from 'express';
+import Project from '../models/project.model.js';
+import Message from '../models/message.model.js';
+
 const router = express.Router();
 
+const requireAuth = (req, res) => {
+    if (!req.user) {
+        res.status(401).json({ success: false, message: 'Not logged in' });
+        return false;
+    }
+    return true;
+};
 
-router.get('/', (req, res)=>{
-    res.send("get user's conversations");
-})
+// Each project is one conversation. The Project _id is the conversation ID.
+router.get('/conversations', async (req, res, next) => {
+    if (!requireAuth(req, res)) return;
 
-router.post('/',(req,res)=>{
-    res.send("create a convo");
-})
+    try {
+        const projects = await Project.find({
+            userId: req.user._id,
+            isDeleted: false
+        })
+            .select('_id name updatedAt createdAt')
+            .sort({ updatedAt: -1 })
+            .lean();
 
-router.get('/:id', (req,res)=>{
-    res.send("sending chat with that id");
-})
+        return res.status(200).json({
+            success: true,
+            conversations: projects.map(project => ({
+                id: project._id,
+                projectId: project._id,
+                title: project.name,
+                createdAt: project.createdAt,
+                updatedAt: project.updatedAt
+            }))
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
-router.post('/:id', (req,res)=>{
-    res.send('delete that chat');
-})
+// Load the project's full persisted chat history.
+router.get('/conversations/:id', async (req, res, next) => {
+    if (!requireAuth(req, res)) return;
 
-router.post('/messages', (req,res)=>{
-    res.send('send message');
-})
+    try {
+        const project = await Project.findOne({
+            _id: req.params.id,
+            userId: req.user._id,
+            isDeleted: false
+        }).lean();
 
-router.post('/regenerate', (req,res)=>{
-    res.send('regenerate AI response');
-})
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: 'Project not found'
+            });
+        }
 
+        const messages = await Message.find({
+            conversationId: project._id,
+            userId: req.user._id
+        })
+            .sort({ createdAt: 1, _id: 1 })
+            .lean();
 
-router.post('/:id/specification', (req,res)=>{
-    res.send('Save edited specification');
-})
-
+        return res.status(200).json({
+            success: true,
+            conversation: {
+                id: project._id,
+                projectId: project._id,
+                title: project.name,
+                createdAt: project.createdAt,
+                updatedAt: project.updatedAt
+            },
+            messages
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 export default router;
