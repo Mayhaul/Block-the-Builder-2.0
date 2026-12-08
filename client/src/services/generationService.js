@@ -57,8 +57,8 @@ const notConnected = () =>
   new BackendNotConnectedError('Generation backend is not connected (mock mode). No schematic was generated.');
 
 export const generationService = {
-  async start({ conversationId, specification }) {
-    const { data } = await api.post(ENDPOINTS.generation.start, { conversationId, specification });
+  async start({ projectId, specification }) {
+    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification });
     return normalizeJob(data.job || data);
   },
 
