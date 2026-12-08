@@ -8,11 +8,10 @@
        url('https://cdn.jsdelivr.net/npm/@south-paw/typeface-minecraft@1.2.1/files/minecraft.woff') format('woff');
   font-weight: normal;
   font-style: normal;
+  font-display: swap;
 }
 
-body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; background: #16130f; color: #ece4d3; -webkit-font-smoothing: antialiased; }
-img { image-rendering: pixelated; }
-img.photo { image-rendering: auto; }
+body { font-family: 'Minecraft', monospace; background: #16130f; color: #ece4d3; -webkit-font-smoothing: antialiased; }img.photo { image-rendering: auto; }
 .font-pixel, .font-pixel * { font-family: 'Minecraft', monospace; }
 html, body, #root { height: 100%; margin: 0; }
 html, body { overflow-x: hidden; }
@@ -278,7 +277,7 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .md ol { list-style: decimal; padding-left: 1.25rem; }
 .md li + li { margin-top: .2em; }
 .md strong { color: #ffcc00; font-weight: 700; }
-.md code { background: #14110d; padding: 1px 5px; font-family: ui-monospace, Menlo, monospace; font-size: .85em; color: #8cc063; }
+.md code { background: #14110d; padding: 1px 5px; font-family: 'Minecraft', monospace; font-size: .85em; color: #8cc063; }
 .md pre { background: #14110d; padding: 10px; overflow-x: auto; border: 1px solid #40372a; }
 .md pre code { padding: 0; background: none; }
 .md a { color: #8cc063; text-decoration: underline; }

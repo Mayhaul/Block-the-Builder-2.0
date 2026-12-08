@@ -126,7 +126,7 @@ export default function Settings() {
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs text-mute">Email</dt><dd className="text-ink">{user?.email}</dd></div>
             <div><dt className="text-xs text-mute">Member since</dt><dd className="text-ink">{formatDate(user?.createdAt)}</dd></div>
-            <div><dt className="text-xs text-mute">User ID</dt><dd className="break-all font-mono text-xs text-ink">{user?.id}</dd></div>
+            <div><dt className="text-xs text-mute">User ID</dt><dd className="break-all text-xs text-ink">{user?.id}</dd></div>
           </dl>
         </Section>
 

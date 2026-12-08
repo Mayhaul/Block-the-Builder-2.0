@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const messageSchema = new mongoose.Schema(
     {
         // Project._id is also the conversation ID.
-        conversationId: {
+        projectId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Project",
             required: true
@@ -18,7 +18,7 @@ const messageSchema = new mongoose.Schema(
         role: {
             type: String,
             enum: ["user", "assistant", "system", "tool"],
-            required: true
+            // required: true
         },
 
         content: {

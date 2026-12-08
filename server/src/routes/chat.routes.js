@@ -59,7 +59,7 @@ router.get('/conversations/:id', async (req, res, next) => {
         }
 
         const messages = await Message.find({
-            conversationId: project._id,
+            projectId: project._id,
             userId: req.user._id
         })
             .sort({ createdAt: 1, _id: 1 })
@@ -78,6 +78,56 @@ router.get('/conversations/:id', async (req, res, next) => {
         });
     } catch (error) {
         next(error);
+    }
+});
+
+router.post('/messages', async (req, res, next) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Not logged in'
+            });
+        }
+        
+        console.log(req.body);
+
+        const { projectId, content } = req.body;
+
+        if (!projectId || !content?.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: 'Conversation ID and content are required'
+            });
+        }
+
+        // Verify project ownership. LATER TURN INTO AUTH MIDDLEWARE.
+        const project = await Project.findOne({
+            _id: projectId,
+            userId: req.user._id
+        });
+
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: 'Project not found'
+            });
+        }
+
+        // Persist user message
+        const message = await Message.create({
+            projectId: project._id,
+            userId: req.user._id,
+            content: content.trim()
+        });
+
+        return res.status(201).json({
+            success: true,
+            message
+        });
+
+    } catch (err) {
+        next(err);
     }
 });
 
