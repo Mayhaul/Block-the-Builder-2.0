@@ -25,8 +25,8 @@ export default function NewStructure() {
     try {
       setCreating(true);
       const project = await projectService.create({ name: projectName });
-      toast.success('Structure created.');
-      navigate(`/projects/${project.id}`);
+      toast.success('Structure created. Opening your workspace...');
+      navigate(`/workspace/${project.id}`);
     } catch (error) {
       toast.error(getErrorMessage(error, 'Could not create your structure.'));
     } finally {
