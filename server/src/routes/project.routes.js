@@ -43,7 +43,7 @@ router.get('/', async (req, res, next) => {
     try {
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
         const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 12));
-        const filter = { userId: req.user._id, isDeleted: false };
+        const filter = { userId: req.user._id, isDeleted: { $ne: true } };
         const [projects, total] = await Promise.all([
             Project.find(filter)
                 .populate({ path: 'latestGenerationId', select: 'status currentStage artifact' })
@@ -92,7 +92,7 @@ router.get('/:projectId', async (req, res, next) => {
         const project = await Project.findOne({
             _id: req.params.projectId,
             userId: req.user._id,
-            isDeleted: false
+            isDeleted: { $ne: true }
         }).populate({ path: 'latestGenerationId', select: 'status currentStage artifact' }).lean();
 
         if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
@@ -115,7 +115,7 @@ router.delete('/:projectId', async (req, res, next) => {
     if (!validId(req.params.projectId)) return res.status(400).json({ success: false, message: 'Invalid project ID.' });
     try {
         const project = await Project.findOneAndUpdate(
-            { _id: req.params.projectId, userId: req.user._id, isDeleted: false },
+            { _id: req.params.projectId, userId: req.user._id, isDeleted: { $ne: true } },
             { $set: { isDeleted: true } },
             { new: true }
         );
