@@ -30,7 +30,7 @@ const conversationDTO = (project) => ({
 router.get('/conversations', async (req, res, next) => {
     if (!requireAuth(req, res)) return;
     try {
-        const projects = await Project.find({ userId: req.user._id, isDeleted: false })
+        const projects = await Project.find({ userId: req.user._id, isDeleted: { $ne: true } })
             .select('_id name createdAt updatedAt')
             .sort({ updatedAt: -1 })
             .lean();
@@ -54,7 +54,7 @@ router.get('/conversations/:projectId', async (req, res, next) => {
         const project = await Project.findOne({
             _id: req.params.projectId,
             userId: req.user._id,
-            isDeleted: false
+            isDeleted: { $ne: true }
         }).lean();
 
         if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
@@ -103,7 +103,7 @@ router.post('/messages', async (req, res, next) => {
             project = await Project.findOne({
                 _id: projectId,
                 userId: req.user._id,
-                isDeleted: false
+                isDeleted: { $ne: true }
             });
             if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
         } else {
@@ -144,7 +144,7 @@ router.put('/conversations/:projectId/specification', async (req, res, next) => 
         const project = await Project.findOne({
             _id: req.params.projectId,
             userId: req.user._id,
-            isDeleted: false
+            isDeleted: { $ne: true }
         });
         if (!project) return res.status(404).json({ success: false, message: 'Project not found.' });
 
@@ -196,7 +196,7 @@ router.delete('/conversations/:projectId', async (req, res, next) => {
     }
     try {
         const project = await Project.findOneAndUpdate(
-            { _id: req.params.projectId, userId: req.user._id, isDeleted: false },
+            { _id: req.params.projectId, userId: req.user._id, isDeleted: { $ne: true } },
             { $set: { isDeleted: true } },
             { new: true }
         );
