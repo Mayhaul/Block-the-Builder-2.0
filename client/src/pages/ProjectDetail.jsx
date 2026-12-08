@@ -4,7 +4,6 @@ import { PageContainer } from '../layouts/AppLayout';
 import { ProjectActions } from '../components/projects/ProjectCard';
 import PixelThumb from '../components/ui/PixelThumb';
 import StatusBadge from '../components/ui/StatusBadge';
-import MockBadge from '../components/ui/MockBadge';
 import Skeleton from '../components/ui/Skeleton';
 import { ErrorState } from '../components/ui/StateViews';
 import useAsync from '../hooks/useAsync';
@@ -37,7 +36,7 @@ export default function ProjectDetail() {
             {project.thumbnailUrl ? <img src={project.thumbnailUrl} alt={project.name} className="photo h-full w-full object-cover" /> : <PixelThumb seed={project.id} className="md:h-full md:!aspect-auto" />}
             <div className="space-y-4 p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-pixel text-xl text-gold-soft">{project.name}</h1><StatusBadge status={project.status} />{project.isMock && <MockBadge />}
+                <h1 className="font-pixel text-xl text-gold-soft">{project.name}</h1><StatusBadge status={project.status} />
               </div>
               <p className="text-sm text-mute">Created {formatDate(project.createdAt)}{project.fileName && ` · ${project.fileName}`}</p>
               <div className="grid gap-3 sm:grid-cols-2">

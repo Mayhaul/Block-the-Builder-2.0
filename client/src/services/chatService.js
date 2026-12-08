@@ -1,7 +1,5 @@
 import api from './api';
 import { ENDPOINTS } from '../config/endpoints';
-import { USE_MOCK_DATA } from '../config/env';
-import { mockConversations, mockDelay } from '../mocks/mockStore';
 import { normalizeSpec } from '../utils/spec';
 
 // Expected (PLACEHOLDER) contracts, normalized below:
@@ -10,8 +8,6 @@ import { normalizeSpec } from '../utils/spec';
 //   sendMessage    -> { conversation, assistantMessage, specification? }   body: { conversationId|null, content }
 //   regenerate     -> { assistantMessage, specification? }                 body: { conversationId, messageId }
 //   saveSpecification -> 204 / { specification }                            body: { specification }
-const mock = mockConversations.map((c) => ({ ...c, messages: [...c.messages] }));
-let mockSeq = 100;
 
 const normMessage = (m) => ({
   id: m.id, role: m.role, content: m.content ?? m.text ?? '',
@@ -36,18 +32,11 @@ function mockReply(content) {
 
 export const chatService = {
   async listConversations() {
-    if (USE_MOCK_DATA) { await mockDelay(); return mock.map(normConversation).sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)); }
     const { data } = await api.get(ENDPOINTS.chat.conversations);
     return (data.conversations || data).map(normConversation);
   },
 
   async getConversation(id) {
-    if (USE_MOCK_DATA) {
-      await mockDelay();
-      const c = mock.find((x) => x.id === id);
-      if (!c) throw new Error('Conversation not found.');
-      return { conversation: normConversation(c), messages: c.messages.map(normMessage), specification: normalizeSpec(c.specification), job: null };
-    }
     const { data } = await api.get(ENDPOINTS.chat.conversation(id));
     return {
       conversation: normConversation(data.conversation || data),
@@ -58,19 +47,6 @@ export const chatService = {
   },
 
   async sendMessage({ conversationId, content }) {
-    if (USE_MOCK_DATA) {
-      await mockDelay(700);
-      let conv = mock.find((x) => x.id === conversationId);
-      if (!conv) {
-        conv = { id: `c-${++mockSeq}`, isMock: true, title: content.slice(0, 48), updatedAt: new Date().toISOString(), messages: [], specification: null };
-        mock.unshift(conv);
-      }
-      const reply = mockReply(content);
-      conv.messages.push({ id: `m-${++mockSeq}`, role: 'user', content, createdAt: new Date().toISOString(), status: 'sent' }, reply.assistantMessage);
-      conv.specification = reply.specification;
-      conv.updatedAt = new Date().toISOString();
-      return { conversation: normConversation(conv), assistantMessage: normMessage(reply.assistantMessage), specification: normalizeSpec(reply.specification) };
-    }
     const { data } = await api.post(ENDPOINTS.chat.sendMessage, { conversationId, content });
     return {
       conversation: normConversation(data.conversation),
@@ -80,31 +56,16 @@ export const chatService = {
   },
 
   async regenerateResponse({ conversationId, messageId }) {
-    if (USE_MOCK_DATA) {
-      await mockDelay(700);
-      const conv = mock.find((x) => x.id === conversationId);
-      const lastUser = [...(conv?.messages || [])].reverse().find((m) => m.role === 'user');
-      const reply = mockReply(lastUser?.content || 'your request');
-      if (conv) conv.messages = conv.messages.map((m) => (m.id === messageId ? reply.assistantMessage : m));
-      return { assistantMessage: normMessage(reply.assistantMessage), specification: normalizeSpec(reply.specification) };
-    }
     const { data } = await api.post(ENDPOINTS.chat.regenerate, { conversationId, messageId });
     return { assistantMessage: normMessage(data.assistantMessage || data.message), specification: normalizeSpec(data.specification) };
   },
 
   async saveSpecification({ conversationId, specification }) {
-    if (USE_MOCK_DATA) {
-      await mockDelay(250);
-      const conv = mock.find((x) => x.id === conversationId);
-      if (conv) conv.specification = specification;
-      return specification;
-    }
     const { data } = await api.put(ENDPOINTS.chat.specification(conversationId), { specification });
     return normalizeSpec(data?.specification) || specification;
   },
 
   async deleteConversation(id) {
-    if (USE_MOCK_DATA) { await mockDelay(200); const i = mock.findIndex((x) => x.id === id); if (i >= 0) mock.splice(i, 1); return; }
     await api.delete(ENDPOINTS.chat.conversation(id));
   },
 };

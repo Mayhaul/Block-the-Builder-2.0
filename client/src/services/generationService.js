@@ -1,6 +1,5 @@
 import api, { BackendNotConnectedError } from './api';
 import { ENDPOINTS } from '../config/endpoints';
-import { USE_MOCK_DATA } from '../config/env';
 import { normalizeProject } from './projectService';
 
 // Pipeline stages in display order. `owner` says where the status comes from:
@@ -59,19 +58,16 @@ const notConnected = () =>
 
 export const generationService = {
   async start({ conversationId, specification }) {
-    if (USE_MOCK_DATA) throw notConnected(); // generation is never simulated
     const { data } = await api.post(ENDPOINTS.generation.start, { conversationId, specification });
     return normalizeJob(data.job || data);
   },
 
   async getStatus(jobId) {
-    if (USE_MOCK_DATA) throw notConnected();
     const { data } = await api.get(ENDPOINTS.generation.status(jobId));
     return normalizeJob(data.job || data);
   },
 
   async regenerateProject(projectId) {
-    if (USE_MOCK_DATA) throw notConnected();
     const { data } = await api.post(ENDPOINTS.projects.regenerate(projectId));
     return normalizeJob(data.job || data);
   },

@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { AnimatePresence, motion } from 'framer-motion';
 import { LayoutDashboard, Hammer, FolderOpen, Images, MessagesSquare, Settings, LogOut, Menu, X } from 'lucide-react';
 import Logo from '../components/ui/Logo';
-import MockBadge from '../components/ui/MockBadge';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { getErrorMessage } from '../services/api';
 import { initials } from '../utils/format';
 
 const NAV = [
@@ -20,10 +21,15 @@ function SidebarContent({ onNavigate }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const toast = useToast();
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/', { replace: true });
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not log out. Please try again.'));
+    }
   };
 
   return (
@@ -51,7 +57,6 @@ function SidebarContent({ onNavigate }) {
             <p className="truncate text-xs text-mute">{user?.email}</p>
           </div>
         </div>
-        {user?.isMock && <MockBadge label="Dev mock session" className="mb-3" />}
         <button onClick={handleLogout} className="btn btn-secondary w-full"><LogOut size={16} />Log out</button>
       </div>
     </div>

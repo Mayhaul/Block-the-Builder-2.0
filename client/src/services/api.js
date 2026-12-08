@@ -1,27 +1,24 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../config/env';
-import { tokenStore } from './tokenStore';
 
 // Single axios instance for the whole app. It points at Express only.
+// withCredentials makes the browser send and receive the session cookie on every request.
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
 });
 
+// AuthContext registers a function here so a 401 response can clear the logged-in user.
 let unauthorizedHandler = null;
 export const setUnauthorizedHandler = (fn) => { unauthorizedHandler = fn; };
-
-api.interceptors.request.use((config) => {
-  const token = tokenStore.get();
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
 
 api.interceptors.response.use(
   (res) => res,
   (error) => {
     const url = error.config?.url || '';
+    // A 401 from login/register just means "wrong credentials", not "session expired".
     const isAuthCall = url.includes('/auth/login') || url.includes('/auth/register');
     if (error.response?.status === 401 && !isAuthCall && unauthorizedHandler) unauthorizedHandler();
     return Promise.reject(error);

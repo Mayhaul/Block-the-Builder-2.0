@@ -1,7 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import { motion } from 'framer-motion';
 import { Sparkles, AlertCircle, RotateCcw } from 'lucide-react';
-import MockBadge from '../ui/MockBadge';
 import { formatTime } from '../../utils/format';
 
 export function TypingIndicator() {
@@ -32,7 +31,6 @@ export default function MessageBubble({ message, onRetry }) {
         </div>
         <div className="mt-1 flex items-center gap-2 text-[11px] text-mute">
           <span>{formatTime(message.createdAt)}</span>
-          {message.isMock && <MockBadge label="Mock reply" />}
           {failed && (
             <span className="flex items-center gap-1 text-red-300"><AlertCircle size={12} />Not sent
               <button onClick={() => onRetry(message.id)} className="ml-1 inline-flex items-center gap-1 font-semibold underline hover:text-white"><RotateCcw size={11} />Retry</button>

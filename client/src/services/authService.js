@@ -1,71 +1,62 @@
 import api from './api';
 import { ENDPOINTS } from '../config/endpoints';
-import { USE_MOCK_DATA } from '../config/env';
-import { mockDelay } from '../mocks/mockStore';
-import { tokenStore } from './tokenStore';
 
-// Expected (PLACEHOLDER) contract: login/register -> { token, user }, me -> { user }
-const MOCK_USER_KEY = 'btb_mock_user';
-const MOCK_TOKEN = 'dev-mock-token';
-const readMockUser = () => { try { return JSON.parse(localStorage.getItem(MOCK_USER_KEY)); } catch { return null; } };
-const writeMockUser = (u) => { try { localStorage.setItem(MOCK_USER_KEY, JSON.stringify(u)); } catch { /* ignore */ } };
+// Session-based auth (Express + Passport). The browser keeps the session cookie by itself,
+// so nothing in this file has to store or attach login credentials by hand.
+//
+// Expected (PLACEHOLDER) backend responses:
+//   POST /auth/login     -> { user }
+//   POST /auth/register  -> { user } if the new user is logged in right away, otherwise no user (e.g. { message })
+//   GET  /auth/me        -> { user } while the session is valid (401 otherwise)
+//   POST /auth/logout    -> any 2xx response (the backend destroys the session)
 
-const mockSession = (email, name) => {
+// Mock mode only (VITE_USE_MOCK_DATA=true): a fake user saved in the browser stands in for the
+// server session, so the UI can be developed without a backend. Real mode never touches this.
+
+
+const startMockSession = (email, name) => {
   const user = { id: 'mock-user', name: name || email.split('@')[0], email, createdAt: new Date().toISOString(), isMock: true };
-  writeMockUser(user);
-  return { token: MOCK_TOKEN, user };
+  return user;
 };
 
+// Only used by updateProfile: accepts either { user } or a bare user object.
 const unwrapUser = (data) => data.user || data;
 
 export const authService = {
+  // Returns the logged-in user.
   async login({ email, password }) {
-    if (USE_MOCK_DATA) { await mockDelay(); return mockSession(email); }
     const { data } = await api.post(ENDPOINTS.auth.login, { email, password });
-    return { token: data.token, user: unwrapUser(data) };
+    if (!data?.user) throw new Error('Login response did not include a user.');
+    return data.user;
   },
 
+  // Returns the user if the backend logged them in, or null if they still need to log in.
   async register({ name, email, password }) {
-    if (USE_MOCK_DATA) { await mockDelay(); return mockSession(email, name); }
     const { data } = await api.post(ENDPOINTS.auth.register, { name, email, password });
-    return { token: data.token, user: unwrapUser(data) };
+    return data?.user || null;
   },
 
+  // Returns the user for the current session, or null. A 401 makes this throw.
   async me() {
-    if (USE_MOCK_DATA) {
-      await mockDelay(150);
-      const u = tokenStore.get() === MOCK_TOKEN ? readMockUser() : null;
-      if (!u) throw new Error('No session');
-      return u;
-    }
     const { data } = await api.get(ENDPOINTS.auth.me);
-    return unwrapUser(data);
+    return data?.user || null;
   },
 
   async logout() {
-    if (USE_MOCK_DATA) return;
-    try { await api.post(ENDPOINTS.auth.logout); } catch { /* token is cleared locally regardless */ }
+    await api.post(ENDPOINTS.auth.logout);
   },
 
   async forgotPassword({ email }) {
-    if (USE_MOCK_DATA) { await mockDelay(); return { message: 'Mock mode: no email was sent because no backend is connected.', isMock: true }; }
     const { data } = await api.post(ENDPOINTS.auth.forgotPassword, { email });
     return { message: data?.message || 'If an account exists for that email, a reset link is on its way.' };
   },
 
   async changePassword({ currentPassword, newPassword }) {
-    if (USE_MOCK_DATA) { await mockDelay(); return { message: 'Mock mode: password was NOT changed (no backend connected).', isMock: true }; }
     const { data } = await api.post(ENDPOINTS.auth.changePassword, { currentPassword, newPassword });
     return { message: data?.message || 'Password updated.' };
   },
 
   async updateProfile({ name }) {
-    if (USE_MOCK_DATA) {
-      await mockDelay();
-      const u = { ...readMockUser(), name };
-      writeMockUser(u);
-      return u;
-    }
     const { data } = await api.patch(ENDPOINTS.auth.updateProfile, { name });
     return unwrapUser(data);
   },

@@ -3,7 +3,6 @@ import { LayoutGrid, List, Plus, Search, FolderOpen, SearchX } from 'lucide-reac
 import { PageContainer, PageHeader } from '../layouts/AppLayout';
 import Button from '../components/ui/Button';
 import Skeleton from '../components/ui/Skeleton';
-import MockBadge from '../components/ui/MockBadge';
 import { SelectField } from '../components/ui/Field';
 import { EmptyState, ErrorState } from '../components/ui/StateViews';
 import ProjectCard from '../components/projects/ProjectCard';
@@ -11,7 +10,6 @@ import useAsync from '../hooks/useAsync';
 import useProjectActions from '../hooks/useProjectActions';
 import { projectService } from '../services/projectService';
 import { usePreferences } from '../context/PreferencesContext';
-import { USE_MOCK_DATA } from '../config/env';
 
 const SORTS = {
   newest: { label: 'Newest first', fn: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) },
@@ -47,7 +45,6 @@ export default function Projects() {
     <PageContainer>
       <PageHeader title="My Projects" subtitle="Everything you have generated or drafted."
         actions={<Button variant="gold" icon={Plus} to="/workspace/new">New Build</Button>} />
-      {USE_MOCK_DATA && <div className="mb-4"><MockBadge label="Showing sample project data" /></div>}
 
       <div className="panel mb-6 grid gap-3 p-3 md:grid-cols-[1fr_180px_180px_auto]">
         <div className="relative">

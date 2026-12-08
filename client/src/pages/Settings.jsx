@@ -4,7 +4,6 @@ import { Save, KeyRound, LogOut, RotateCcw } from 'lucide-react';
 import { PageContainer, PageHeader } from '../layouts/AppLayout';
 import { Field, SelectField } from '../components/ui/Field';
 import Button from '../components/ui/Button';
-import MockBadge from '../components/ui/MockBadge';
 import { InlineError } from '../components/ui/StateViews';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
@@ -83,7 +82,7 @@ function PasswordForm() {
     setSaving(true);
     try {
       const res = await authService.changePassword({ currentPassword: form.values.current, newPassword: form.values.next });
-      res.isMock ? toast.info(res.message) : toast.success(res.message);
+      toast.success(res.message);
       form.reset();
     } catch (err) { setError(getErrorMessage(err, 'Could not change your password.')); }
     finally { setSaving(false); }
@@ -106,6 +105,16 @@ export default function Settings() {
   const { user, logout } = useAuth();
   const { prefs, setPref, resetPrefs } = usePreferences();
   const navigate = useNavigate();
+  const toast = useToast();
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not log out. Please try again.'));
+    }
+  };
 
   return (
     <PageContainer className="max-w-3xl">
@@ -118,7 +127,6 @@ export default function Settings() {
             <div><dt className="text-xs text-mute">Email</dt><dd className="text-ink">{user?.email}</dd></div>
             <div><dt className="text-xs text-mute">Member since</dt><dd className="text-ink">{formatDate(user?.createdAt)}</dd></div>
             <div><dt className="text-xs text-mute">User ID</dt><dd className="break-all font-mono text-xs text-ink">{user?.id}</dd></div>
-            {user?.isMock && <div><dt className="mb-1 text-xs text-mute">Session</dt><dd><MockBadge label="Dev mock session" /></dd></div>}
           </dl>
         </Section>
 
@@ -137,7 +145,7 @@ export default function Settings() {
         </Section>
 
         <Section title="Session">
-          <Button variant="danger" icon={LogOut} onClick={async () => { await logout(); navigate('/', { replace: true }); }}>Log out</Button>
+          <Button variant="danger" icon={LogOut} onClick={handleLogout}>Log out</Button>
         </Section>
       </div>
     </PageContainer>

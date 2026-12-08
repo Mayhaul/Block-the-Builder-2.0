@@ -1,48 +1,65 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { authService } from '../services/authService';
-import { tokenStore } from '../services/tokenStore';
 import { setUnauthorizedHandler } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  // Starts as true: we don't know yet whether the session cookie is still valid.
   const [initializing, setInitializing] = useState(true);
 
-  const clearSession = useCallback(() => {
-    tokenStore.clear();
-    setUser(null);
+  useEffect(() => {
+    // If any later request gets a 401, the session is gone, so forget the user.
+    setUnauthorizedHandler(() => setUser(null));
+
+    // On startup, ask the backend who (if anyone) the session cookie belongs to.
+    const checkSession = async () => {
+      try {
+        setUser(await authService.me());
+      } catch {
+        setUser(null);
+      } finally {
+        setInitializing(false);
+      }
+    };
+    checkSession();
   }, []);
 
-  useEffect(() => {
-    setUnauthorizedHandler(clearSession);
-    let active = true;
-    if (!tokenStore.get()) {
-      setInitializing(false);
-      return undefined;
-    }
-    authService.me()
-      .then((u) => active && setUser(u))
-      .catch(() => active && clearSession())
-      .finally(() => active && setInitializing(false));
-    return () => { active = false; };
-  }, [clearSession]);
-
-  const startSession = ({ token, user: u }) => {
-    tokenStore.set(token);
-    setUser(u);
-    return u;
+  const login = async (credentials) => {
+    const loggedInUser = await authService.login(credentials);
+    setUser(loggedInUser);
+    return loggedInUser;
   };
 
-  const value = useMemo(() => ({
+  // Returns the new user if the backend logged them in, otherwise null.
+  const register = async (formData) => {
+    const newUser = await authService.register(formData);
+    if (newUser) setUser(newUser);
+    return newUser;
+  };
+
+  // If the request fails, the user stays logged in (the session still exists on the server).
+  const logout = async () => {
+    await authService.logout();
+    setUser(null);
+  };
+
+  const updateProfile = async (formData) => {
+    const updatedUser = await authService.updateProfile(formData);
+    setUser((prev) => ({ ...prev, ...updatedUser }));
+    return updatedUser;
+  };
+
+  const value = {
     user,
     initializing,
     isAuthenticated: !!user,
-    login: async (creds) => startSession(await authService.login(creds)),
-    register: async (data) => startSession(await authService.register(data)),
-    logout: async () => { await authService.logout(); clearSession(); },
-    updateProfile: async (data) => { const u = await authService.updateProfile(data); setUser((prev) => ({ ...prev, ...u })); return u; },
-  }), [user, initializing, clearSession]);
+    login,
+    register,
+    logout,
+    updateProfile,
+  };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

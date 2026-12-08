@@ -19,13 +19,6 @@ const userSchema = new mongoose.Schema(
             trim: true
         },
 
-        password: {
-            type: String,
-            required: true,
-            minlength: 8,
-            select: false
-        },
-
         profilePicture: {
             type: String,
             default: ""
@@ -74,7 +67,7 @@ const userSchema = new mongoose.Schema(
     }
 );
 
-userSchema.plugin(passportLocalMongoose.default);
+userSchema.plugin(passportLocalMongoose.default, { usernameField: 'email' });
 
 const User = mongoose.model("User", userSchema);
 

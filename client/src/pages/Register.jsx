@@ -7,12 +7,14 @@ import Button from '../components/ui/Button';
 import { InlineError } from '../components/ui/StateViews';
 import useForm from '../hooks/useForm';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { getErrorMessage } from '../services/api';
 import { validateEmail, validateName, validatePassword, validateConfirm } from '../utils/validators';
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const form = useForm({ name: '', email: '', password: '', confirm: '' }, {
@@ -28,8 +30,14 @@ export default function Register() {
     if (!form.validate()) return;
     setSubmitting(true);
     try {
-      await register({ name: form.values.name.trim(), email: form.values.email.trim(), password: form.values.password });
-      navigate('/dashboard', { replace: true });
+      const newUser = await register({ name: form.values.name.trim(), email: form.values.email.trim(), password: form.values.password });
+      if (newUser) {
+        // The backend logged the new user in.
+        navigate('/dashboard', { replace: true });
+      } else {
+        toast.success('Account created. Please log in.');
+        navigate('/login', { replace: true });
+      }
     } catch (err) {
       setError(getErrorMessage(err, 'Could not create your account.'));
     } finally {

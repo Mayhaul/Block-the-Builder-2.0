@@ -4,7 +4,6 @@ import { PageContainer, PageHeader } from '../layouts/AppLayout';
 import Button from '../components/ui/Button';
 import Skeleton from '../components/ui/Skeleton';
 import PixelThumb from '../components/ui/PixelThumb';
-import MockBadge from '../components/ui/MockBadge';
 import { EmptyState, ErrorState } from '../components/ui/StateViews';
 import useAsync from '../hooks/useAsync';
 import { galleryService } from '../services/galleryService';
@@ -24,7 +23,6 @@ function GalleryCard({ item }) {
         <div className="flex flex-wrap items-center gap-1.5">
           {item.featured && <span className="badge border-gold/70 bg-gold/10 text-gold"><Star size={11} />Featured</span>}
           <span className="badge border-line bg-black/20 text-stone-light">{item.category}</span>
-          {item.isMock && <MockBadge />}
         </div>
         <h3 className="font-pixel text-base text-gold-soft" style={{ textShadow: '1px 1px 0 #3a2a00' }}>{item.title}</h3>
         {item.description && <p className="text-xs leading-relaxed text-stone-light">{item.description}</p>}

@@ -3,7 +3,6 @@ import { Download, MessageSquare, RefreshCw, Trash2, ExternalLink } from 'lucide
 import Button from '../ui/Button';
 import PixelThumb from '../ui/PixelThumb';
 import StatusBadge from '../ui/StatusBadge';
-import MockBadge from '../ui/MockBadge';
 import { formatDate, formatDimensions } from '../../utils/format';
 
 function Thumb({ project }) {
@@ -35,7 +34,7 @@ export default function ProjectCard({ project, view = 'grid', ...actions }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link to={`/projects/${project.id}`} className="truncate font-pixel text-sm text-gold-soft hover:underline">{project.name}</Link>
-            <StatusBadge status={project.status} />{project.isMock && <MockBadge />}
+            <StatusBadge status={project.status} />
           </div>
           <p className="mt-1 text-xs text-mute">{formatDate(project.createdAt)} · {formatDimensions(project.dimensions)} blocks</p>
         </div>
@@ -52,7 +51,6 @@ export default function ProjectCard({ project, view = 'grid', ...actions }) {
           <StatusBadge status={project.status} />
         </div>
         <p className="text-xs text-mute">{formatDate(project.createdAt)} · {formatDimensions(project.dimensions)} blocks</p>
-        {project.isMock && <div><MockBadge /></div>}
         <div className="mt-auto pt-2"><ProjectActions project={project} {...actions} /></div>
       </div>
     </div>

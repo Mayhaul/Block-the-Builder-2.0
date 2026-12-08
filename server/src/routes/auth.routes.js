@@ -1,7 +1,9 @@
 import express from 'express'
 const router = express.Router();
 import User from '../models/user.model.js';
+import passport from 'passport'
 
+// Register the user.
 router.post('/register', async (req,res)=>{
 
     try{
@@ -16,17 +18,48 @@ router.post('/register', async (req,res)=>{
     console.log(req.body);
 
     const registeredUser = await User.register(user,password);
+    
+    req.login(registeredUser, (err) => {
+        
+    });
 
-    res.send(registeredUser);
-
-    }catch(e){
-
+    res.status(201).json({
+    success: true,
+    user: {
+        id: registeredUser._id,
+        username: registeredUser.username,
+        email: registeredUser.email
     }
 });
 
-router.post('/login', (req,res)=>{
-    res.send("Login the user");
+    }catch(e){
+            console.error(e);
+            res.status(500).json({
+            success: false,
+            message: e.message
+        });
+    }
 });
+
+
+router.use(express.json());
+
+router.post('/login',
+  passport.authenticate('local', { failWithError: true }),
+  (req, res) => {
+    res.json({
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        createdAt: req.user.createdAt,
+      },
+    });
+  },
+  (err, req, res, next) => {
+    res.status(401).json({ message: 'Invalid email or password.' });
+  }
+);
 
 router.post('/logout', (req,res)=>{
     res.send("Logout the user");

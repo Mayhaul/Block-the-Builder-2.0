@@ -6,6 +6,7 @@ import session from "express-session";
 import passport from "passport";
 import LocalStrategy from 'passport-local'
 import User from "./models/user.model.js";
+import flash from "flash";
 
 dotenv.config();
 
@@ -23,6 +24,9 @@ app.use(session({
         httpOnly: true
     }
 }))
+
+app.use(flash());
+
 
 app.use(passport.initialize());
 

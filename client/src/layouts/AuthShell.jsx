@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import Logo from '../components/ui/Logo';
-import MockBadge from '../components/ui/MockBadge';
-import { USE_MOCK_DATA } from '../config/env';
 
 // Dirt-textured backdrop with an inventory-style card, shared by all auth pages.
 export default function AuthShell({ title, subtitle, children, footer }) {
@@ -13,7 +11,6 @@ export default function AuthShell({ title, subtitle, children, footer }) {
         <div className="inv-title font-pixel">{title}</div>
         <div className="border-4 border-t-0 border-[#555] bg-panel p-6 shadow-block-lg">
           {subtitle && <p className="mb-5 text-sm text-mute">{subtitle}</p>}
-          {USE_MOCK_DATA && <div className="mb-4"><MockBadge label="Dev mock mode: no real account is created" /></div>}
           {children}
         </div>
         {footer && <div className="mt-4 text-center text-sm text-stone-light">{footer}</div>}

@@ -3,7 +3,6 @@ import { Plus, Trash2, MessageSquare } from 'lucide-react';
 import Button from '../ui/Button';
 import Spinner from '../ui/Spinner';
 import ConfirmDialog from '../ui/ConfirmDialog';
-import MockBadge from '../ui/MockBadge';
 import { EmptyState, InlineError } from '../ui/StateViews';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../services/api';
@@ -32,7 +31,7 @@ export default function ConversationList({ conversations, list, activeId, onSele
             <div key={c.id} className={`group flex items-center gap-2 border-2 ${c.id === activeId ? 'border-moss bg-moss/15' : 'border-transparent hover:bg-white/5'}`}>
               <button onClick={() => onSelect(c.id)} className="min-w-0 flex-1 px-3 py-2 text-left">
                 <p className="truncate text-sm font-medium text-ink">{c.title}</p>
-                <p className="flex items-center gap-2 text-xs text-mute">{formatRelative(c.updatedAt)}{c.isMock && <MockBadge label="Sample" />}</p>
+                <p className="flex items-center gap-2 text-xs text-mute">{formatRelative(c.updatedAt)}</p>
               </button>
               <button onClick={() => setTarget(c)} aria-label={`Delete ${c.title}`} className="p-2 text-mute opacity-70 hover:text-red-300 group-hover:opacity-100"><Trash2 size={15} /></button>
             </div>

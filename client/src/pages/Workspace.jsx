@@ -4,12 +4,10 @@ import { MessagesSquare, ClipboardList, Workflow } from 'lucide-react';
 import ChatPanel from '../components/workspace/ChatPanel';
 import SpecPanel from '../components/workspace/SpecPanel';
 import PipelinePanel from '../components/workspace/PipelinePanel';
-import MockBadge from '../components/ui/MockBadge';
 import useWorkspace from '../hooks/useWorkspace';
 import useGenerationJob from '../hooks/useGenerationJob';
 import { usePreferences } from '../context/PreferencesContext';
 import { launchRockets } from '../utils/fireworks';
-import { USE_MOCK_DATA } from '../config/env';
 
 const TABS = [
   { key: 'chat', label: 'Chat', icon: MessagesSquare },
@@ -66,7 +64,6 @@ export default function Workspace() {
         ))}
       </div>
 
-      {USE_MOCK_DATA && <div className="shrink-0 px-3 pt-3"><MockBadge label="Mock mode: chat replies are canned and generation is not available" /></div>}
 
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 p-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
         <div className={show('chat')}><ChatPanel ws={ws} focusSignal={focusSignal} /></div>

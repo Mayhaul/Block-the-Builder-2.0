@@ -3,7 +3,6 @@ import { Plus, FolderOpen, CheckCircle2, Loader2, MessagesSquare, Download, Arro
 import { PageContainer, PageHeader } from '../layouts/AppLayout';
 import Button from '../components/ui/Button';
 import Skeleton from '../components/ui/Skeleton';
-import MockBadge from '../components/ui/MockBadge';
 import { EmptyState, ErrorState } from '../components/ui/StateViews';
 import { ProjectMiniCard } from '../components/projects/ProjectCard';
 import PixelThumb from '../components/ui/PixelThumb';
@@ -15,7 +14,6 @@ import { chatService } from '../services/chatService';
 import { galleryService } from '../services/galleryService';
 import { getErrorMessage } from '../services/api';
 import { formatDate, formatDimensions, formatRelative } from '../utils/format';
-import { USE_MOCK_DATA } from '../config/env';
 
 function Stat({ icon: Icon, label, value, tone = 'text-moss-light' }) {
   return (
@@ -52,7 +50,6 @@ export default function Dashboard() {
         subtitle="Here is what is happening in your workshop."
         actions={<><Button variant="gold" icon={Plus} to="/workspace/new">Create New Structure</Button></>} />
 
-      {USE_MOCK_DATA && <div className="mb-6"><MockBadge label="Showing sample project data" /></div>}
 
       {/* Quick access to workspace */}
       <div className="panel dirt-bg-blur mb-6 overflow-hidden">
@@ -128,7 +125,7 @@ export default function Dashboard() {
                   {g.imageUrl ? <img src={g.imageUrl} alt={g.title} loading="lazy" /> : <PixelThumb seed={g.id} />}
                   <div className="p-3">
                     <h3 className="font-pixel text-sm text-gold-soft">{g.title}</h3>
-                    <p className="mt-1 text-xs text-stone-light">{g.category}{g.isMock && ' · sample'}</p>
+                    <p className="mt-1 text-xs text-stone-light">{g.category}</p>
                   </div>
                 </Link>
               ))}

@@ -5,7 +5,6 @@ import AuthShell from '../layouts/AuthShell';
 import { Field } from '../components/ui/Field';
 import Button from '../components/ui/Button';
 import { InlineError } from '../components/ui/StateViews';
-import MockBadge from '../components/ui/MockBadge';
 import useForm from '../hooks/useForm';
 import { authService } from '../services/authService';
 import { getErrorMessage } from '../services/api';
@@ -38,7 +37,6 @@ export default function ForgotPassword() {
         <div className="space-y-3 text-center">
           <MailCheck size={40} className="mx-auto text-moss-light" />
           <p className="text-sm text-ink">{result.message}</p>
-          {result.isMock && <MockBadge label="Mock response" />}
         </div>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-4">
