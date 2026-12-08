@@ -16,8 +16,8 @@ const TABS = [
 ];
 
 export default function Workspace() {
-  const { conversationId } = useParams();
-  const ws = useWorkspace(conversationId);
+  const { projectId } = useParams();
+  const ws = useWorkspace(projectId);
   const gen = useGenerationJob(ws.activeId, ws.initialJob);
   const { prefs } = usePreferences();
   const [panel, setPanel] = useState('chat');
