@@ -1,6 +1,6 @@
 // Central place for environment-driven settings.
 // The frontend talks ONLY to the Node/Express API. Never point this at a Python/microservice URL.
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 // When true, services return clearly-labelled SAMPLE data instead of calling Express.
 // Generation is never simulated, even in mock mode.
