@@ -81,6 +81,8 @@ router.get('/conversations/:id', async (req, res, next) => {
     }
 });
 
+
+// upload the messages.
 router.post('/messages', async (req, res, next) => {
     try {
         if (!req.user) {
