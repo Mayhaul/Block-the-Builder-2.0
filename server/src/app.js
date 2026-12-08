@@ -32,7 +32,12 @@ app.use(passport.initialize());
 
 app.use(passport.session());
 
-passport.use(new LocalStrategy(User.authenticate()));
+passport.use(
+    new LocalStrategy(
+        { usernameField: 'email' },
+        User.authenticate()
+    )
+);
 
 // stores user related info in session while the session is valid.
 passport.serializeUser(User.serializeUser());

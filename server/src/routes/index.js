@@ -10,7 +10,7 @@ const router = express.Router();
 // take the common URL out and divide the rest into modules.
 router.use('/api', home);
 router.use('/api/chat', chat);
-router.use('/api/project', project);
+router.use('/api/projects', project);
 router.use('/api/auth', auth);
 
 export default router;

@@ -20,7 +20,7 @@ router.post('/register', async (req,res)=>{
     const registeredUser = await User.register(user,password);
     
     req.login(registeredUser, (err) => {
-        
+        next(err);
     });
 
     res.status(201).json({
@@ -50,7 +50,7 @@ router.post('/login',
     res.json({
       user: {
         id: req.user._id,
-        name: req.user.name,
+        username: req.user.username,
         email: req.user.email,
         createdAt: req.user.createdAt,
       },
