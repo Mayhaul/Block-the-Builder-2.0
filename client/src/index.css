@@ -2,15 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@font-face {
-  font-family: 'Minecraft';
-  src: url('https://cdn.jsdelivr.net/npm/@south-paw/typeface-minecraft@1.2.1/files/minecraft.woff2') format('woff2'),
-       url('https://cdn.jsdelivr.net/npm/@south-paw/typeface-minecraft@1.2.1/files/minecraft.woff') format('woff');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
+/* The previous external Minecraft font URLs returned 404. Tailwind's pixel font stack falls back to monospace. */
 body { font-family: 'Minecraft', monospace; background: #16130f; color: #ece4d3; -webkit-font-smoothing: antialiased; }img.photo { image-rendering: auto; }
 .font-pixel, .font-pixel * { font-family: 'Minecraft', monospace; }
 html, body, #root { height: 100%; margin: 0; }
