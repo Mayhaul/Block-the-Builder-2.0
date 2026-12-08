@@ -1,114 +1,37 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
-const componentSchema = new mongoose.Schema(
-    {
-        name: {
-            type: String,
-            required: true
-        },
-
-        type: {
-            type: String,
-            required: true
-        },
-
-        description: {
-            type: String,
-            default: ""
-        },
-
-        quantity: {
-            type: Number,
-            default: 1,
-            min: 1
-        }
+const buildSpecificationSchema = new mongoose.Schema({
+    projectId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Project',
+        required: true,
+        index: true
     },
-    {
-        _id: false
-    }
-);
-
-const buildSpecificationSchema = new mongoose.Schema(
-    {
-        projectId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Project",
-            required: true
-        },
-
-        version: {
-            type: Number,
-            required: true,
-            min: 1
-        },
-
-        structureType: {
-            type: String,
-            required: true,
-            trim: true
-        },
-
-        style: {
-            type: String,
-            trim: true
-        },
-
-        dimensions: {
-            width: {
-                type: Number,
-                min: 1
-            },
-
-            length: {
-                type: Number,
-                min: 1
-            },
-
-            height: {
-                type: Number,
-                min: 1
-            }
-        },
-
-        materials: {
-            type: [String],
-            default: []
-        },
-
-        requirements: {
-            type: [String],
-            default: []
-        },
-
-        components: {
-            type: [componentSchema],
-            default: []
-        },
-
-        status: {
-            type: String,
-            enum: ["draft", "approved", "superseded"],
-            default: "draft"
-        }
+    version: {
+        type: Number,
+        required: true,
+        min: 1
     },
-    {
-        timestamps: true
-    }
-);
-
-buildSpecificationSchema.index(
-    {
-        projectId: 1,
-        version: 1
+    name: { type: String, default: '' },
+    type: { type: String, required: true, trim: true },
+    style: { type: String, default: 'Other', trim: true },
+    dimensions: {
+        width: { type: Number, min: 0, default: 0 },
+        height: { type: Number, min: 0, default: 0 },
+        length: { type: Number, min: 0, default: 0 }
     },
-    {
-        unique: true
+    complexity: { type: String, default: 'Medium' },
+    materials: { type: [String], default: [] },
+    components: { type: [String], default: [] },
+    instructions: { type: String, default: '' },
+    status: {
+        type: String,
+        enum: ['draft', 'approved', 'superseded'],
+        default: 'draft'
     }
-);
+}, { timestamps: true });
 
-const BuildSpecification = mongoose.model(
-    "BuildSpecification",
-    buildSpecificationSchema
-);
+buildSpecificationSchema.index({ projectId: 1, version: 1 }, { unique: true });
 
+const BuildSpecification = mongoose.model('BuildSpecification', buildSpecificationSchema);
 export default BuildSpecification;
