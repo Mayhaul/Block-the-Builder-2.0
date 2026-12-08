@@ -79,12 +79,26 @@ router.get('/', async (req, res, next) => {
     }
 });
 
-router.post('/', async (req,res,next)=>{
-    console.log(req.body);
-        try{
+router.post('/', async (req, res, next) => {
+    try {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Not logged in'
+            });
+        }
+
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        if (!name || name.length > 100) {
+            return res.status(400).json({
+                success: false,
+                message: 'Project name is required and must be 100 characters or fewer.'
+            });
+        }
+
         const project = await Project.create({
             userId: req.user._id,
-            name: req.body.name
+            name
         });
 
         res.status(201).json({
@@ -92,10 +106,9 @@ router.post('/', async (req,res,next)=>{
             project
         });
 
-    }catch(e){
-        next(e);
+    } catch (error) {
+        next(error);
     }
-
 });
 
 router.get('/:projectId', (req,res)=>{
