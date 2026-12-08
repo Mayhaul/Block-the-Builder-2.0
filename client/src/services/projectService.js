@@ -17,8 +17,8 @@ export const normalizeProject = (p) => {
     thumbnailUrl: p.thumbnailUrl || p.thumbnail || null,
     specification: spec,
     dimensions: spec?.dimensions || p.dimensions || p.latestGeneration?.dimensions || null,
-    // A project's Mongo _id is also its conversation ID.
-    conversationId: p.conversationId || id || null,
+    // Project._id also identifies its chat.
+    projectId: p.projectId || id || null,
     downloadUrl: p.downloadUrl || p.file?.url || null,
     fileName: p.file?.name || null,
     fileSize: p.file?.size || null,
