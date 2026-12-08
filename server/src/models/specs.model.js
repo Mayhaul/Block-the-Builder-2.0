@@ -30,9 +30,9 @@ const componentSchema = new mongoose.Schema(
 
 const buildSpecificationSchema = new mongoose.Schema(
     {
-        conversationId: {
+        projectId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "Conversation",
+            ref: "Project",
             required: true
         },
 
@@ -98,7 +98,7 @@ const buildSpecificationSchema = new mongoose.Schema(
 
 buildSpecificationSchema.index(
     {
-        conversationId: 1,
+        projectId: 1,
         version: 1
     },
     {
