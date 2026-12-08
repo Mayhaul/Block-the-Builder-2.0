@@ -36,13 +36,6 @@ const generationJobSchema = new mongoose.Schema(
             required: true
         },
 
-        conversationId: {
-            // Project._id is the conversation ID.
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Project",
-            required: true
-        },
-
         specificationId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "BuildSpecification",
@@ -52,7 +45,7 @@ const generationJobSchema = new mongoose.Schema(
         projectId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Project",
-            default: null
+            required: true
         },
 
         workflowId: {
