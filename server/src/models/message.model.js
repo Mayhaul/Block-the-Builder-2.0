@@ -2,12 +2,13 @@ import mongoose from "mongoose";
 
 const messageSchema = new mongoose.Schema(
     {
+        // Project._id is also the conversation ID.
         conversationId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "Conversation",
+            ref: "Project",
             required: true
         },
-        
+
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
