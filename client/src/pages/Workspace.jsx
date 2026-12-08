@@ -44,7 +44,7 @@ export default function Workspace() {
   };
 
   const generate = async (specification) => {
-    await gen.start({ conversationId: ws.activeId, specification });
+    await gen.start({ projectId: ws.activeId, specification });
     setPanel('pipeline');
   };
   const continueChat = () => { setPanel('chat'); setFocusSignal((n) => n + 1); };
