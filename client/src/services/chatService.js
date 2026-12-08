@@ -21,6 +21,11 @@ const normProject = (p) => ({
 });
 
 export const chatService = {
+  // Dashboard uses this name; both methods return the same project-backed conversations.
+  async listConversations() {
+    return this.listProjects();
+  },
+
   async listProjects() {
     const { data } = await api.get(ENDPOINTS.chat.conversations);
     return (data.conversations || data.projects || []).map(normProject);
