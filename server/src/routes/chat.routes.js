@@ -207,4 +207,10 @@ router.delete('/conversations/:projectId', async (req, res, next) => {
     }
 });
 
+ 
+// Regeneration is intentionally deferred until the Chat Microservice is connected.
+router.post('/regenerate', (req, res) => {
+    return res.status(501).json({ success: false, message: 'Response regeneration is not implemented yet.' });
+});
+
 export default router;
