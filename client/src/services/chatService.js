@@ -23,7 +23,7 @@ const normProject = (c) => ({
 export const chatService = {
   async listProjects() {
     const { data } = await api.get(ENDPOINTS.chat.conversations);
-    return (data.conversations || data).map(normProject);
+    return (data.conversations || data.projects || data).map(normProject);
   },
 
   async getProjectChat(id) {
@@ -39,7 +39,7 @@ export const chatService = {
   async sendMessage({ projectId, content }) {
     const { data } = await api.post(ENDPOINTS.chat.sendMessage, { projectId, content });
     return {
-      conversation: normProject(data.conversation),
+      conversation: normProject(data.conversation || data.project),
       assistantMessage: normMessage(data.assistantMessage || data.message),
       specification: normalizeSpec(data.specification),
     };
