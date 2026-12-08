@@ -1,102 +1,84 @@
-import express, { response } from 'express'
-const router = express.Router();
+import express from 'express';
+import passport from 'passport';
 import User from '../models/user.model.js';
-import passport from 'passport'
 
-// Register the user.
-router.post('/register', async (req,res)=>{
+const router = express.Router();
 
-    try{
+const publicUser = (user) => ({
+    id: user._id,
+    name: user.username,
+    email: user.email,
+    createdAt: user.createdAt
+});
 
-        const {name,email,password} = req.body;
-        
-        const user = new User({
-                username: name,
-                email: email
+router.post('/register', async (req, res, next) => {
+    try {
+        const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+        const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+        const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+        if (!name || name.length < 3 || name.length > 30) {
+            return res.status(400).json({ success: false, message: 'Name must be between 3 and 30 characters.' });
+        }
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+        }
+        if (password.length < 8) {
+            return res.status(400).json({ success: false, message: 'Password must contain at least 8 characters.' });
+        }
+
+        const existingUser = await User.findOne({ email }).select('_id').lean();
+        if (existingUser) {
+            return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+        }
+
+        const user = new User({ username: name, email });
+        const registeredUser = await User.register(user, password);
+
+        req.login(registeredUser, (error) => {
+            if (error) return next(error);
+            return res.status(201).json({ success: true, user: publicUser(registeredUser) });
         });
-
-    console.log(req.body);
-
-    const registeredUser = await User.register(user,password);
-    
-    req.login(registeredUser, (err) => {
-        next(err);
-    });
-
-    res.status(201).json({
-    success: true,
-    user: {
-        id: registeredUser._id,
-        username: registeredUser.username,
-        email: registeredUser.email
+    } catch (error) {
+        if (error.name === 'UserExistsError' || error.code === 11000) {
+            return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+        }
+        next(error);
     }
 });
 
-    }catch(e){
-            console.error(e);
-            res.status(500).json({
-            success: false,
-            message: e.message
-        });
-    }
-});
-
-
-router.use(express.json());
-
-// login lol.
 router.post('/login',
-  passport.authenticate('local', { failWithError: true }),
-  (req, res) => {
-    res.json({
-      user: {
-        id: req.user._id,
-        username: req.user.username,
-        email: req.user.email,
-        createdAt: req.user.createdAt,
-      },
-    });
-  },
-  (err, req, res, next) => {
-    res.status(401).json({ message: 'Invalid email or password.' });
-  }
+    passport.authenticate('local', { failWithError: true }),
+    (req, res) => {
+        User.findByIdAndUpdate(req.user._id, { lastLogin: new Date() }, { new: true })
+            .then((user) => res.status(200).json({ success: true, user: publicUser(user || req.user) }))
+            .catch((error) => res.status(500).json({ success: false, message: 'Could not update login activity.' }));
+    },
+    (error, req, res, next) => {
+        if (res.headersSent) return next(error);
+        return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
 );
 
-// logout
 router.post('/logout', (req, res, next) => {
-  req.logout((err) => {
-    if (err) return next(err);
-    res.status(200).json({ message: 'Logged out' });
-  });
+    req.logout((error) => {
+        if (error) return next(error);
+        req.session.destroy((sessionError) => {
+            if (sessionError) return next(sessionError);
+            res.clearCookie('connect.sid');
+            return res.status(200).json({ success: true, message: 'Logged out.' });
+        });
+    });
 });
 
-// tells us which user is logged in
 router.get('/me', (req, res) => {
-  if (!req.user) return res.status(401).json({ message: 'Not logged in' });
-
-  res.status(200).json({
-    user: {
-      id: req.user._id,
-      name: req.user.name,
-      email: req.user.email,
-      createdAt: req.user.createdAt,
-    },
-  });
+    if (!req.user) return res.status(401).json({ success: false, message: 'Not logged in.' });
+    return res.status(200).json({ success: true, user: publicUser(req.user) });
 });
 
-// Will implement later.
-router.post('/forgot-password', (req,res)=>{
-    res.send("initiate password recovery");
-});
-
-// later
-router.post('/change-password', (req,res)=>{
-    res.send("changes password");
-});
-
-// later
-router.post('/profile', (req,res)=>{
-    res.send("update user's profile");
-});
+// Intentionally deferred: password reset, password change and profile/account updates.
+router.post('/forgot-password', (req, res) => res.status(501).json({ success: false, message: 'Password reset is not implemented yet.' }));
+router.post('/change-password', (req, res) => res.status(501).json({ success: false, message: 'Password changes are not implemented yet.' }));
+router.patch('/profile', (req, res) => res.status(501).json({ success: false, message: 'Profile updates are not implemented yet.' }));
 
 export default router;
