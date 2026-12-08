@@ -37,12 +37,12 @@ export default function useGenerationJob(resetKey, initialJob) {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [job]);
 
-  const start = useCallback(async ({ conversationId, specification }) => {
+  const start = useCallback(async ({ projectId, specification }) => {
     setStarting(true);
     setStartError('');
     setPollError('');
     try {
-      setJob(await generationService.start({ conversationId, specification }));
+      setJob(await generationService.start({ projectId, specification }));
     } catch (err) {
       setStartError(getErrorMessage(err, 'Could not start generation.'));
     } finally {
