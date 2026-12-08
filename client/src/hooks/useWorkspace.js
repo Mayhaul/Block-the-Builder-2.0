@@ -4,9 +4,9 @@ import { chatService } from '../services/chatService';
 import { getErrorMessage } from '../services/api';
 
 // All chat/project state for the workspace. Talks to Express through chatService only.
-export default function useWorkspace(param) {
+export default function useWorkspace(projectId) {
   const navigate = useNavigate();
-  const [projects, setConversations] = useState([]);
+  const [conversations, setConversations] = useState([]);
   const [list, setList] = useState({ loaded: false, loading: true, error: '' });
   const [activeProjectId, setActiveId] = useState(null);
   const [activeTitle, setActiveTitle] = useState('');
@@ -21,7 +21,7 @@ export default function useWorkspace(param) {
   const loadSeq = useRef(0);
   const tmpSeq = useRef(0);
   const listRef = useRef([]);
-  listRef.current = projects;
+  listRef.current = conversations;
 
   const loadList = useCallback(async () => {
     setList((l) => ({ ...l, loading: true, error: '' }));
@@ -47,9 +47,9 @@ export default function useWorkspace(param) {
     setConv({ loading: true, error: '' });
     setChatError('');
     try {
-      const res = await chatService.getConversation(id);
+      const res = await chatService.getProjectChat(id);
       if (seq !== loadSeq.current) return;
-      setActiveId(res.project.id); setActiveTitle(res.project.title);
+      setActiveId(res.conversation.id); setActiveTitle(res.conversation.title);
       setMessages(res.messages); setSpec(res.specification); setInitialJob(res.job);
       setConv({ loading: false, error: '' });
     } catch (err) {
@@ -59,17 +59,17 @@ export default function useWorkspace(param) {
   }, []);
 
   useEffect(() => {
-    if (!param) {
+    if (!projectId) {
       if (!list.loaded) return;
       if (listRef.current.length) { navigate(`/workspace/${listRef.current[0].id}`, { replace: true }); return; }
       resetActive();
       return;
     }
-    if (param === 'new') { resetActive(); return; }
-    if (skipLoad.current === param) { skipLoad.current = null; return; }
-    loadProject(param);
+    if (projectId === 'new') { resetActive(); return; }
+    if (skipLoad.current === projectId) { skipLoad.current = null; return; }
+    loadProject(projectId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [param, list.loaded]);
+  }, [projectId, list.loaded]);
 
   const upsertProject = (c) =>
     setConversations((prev) => [c, ...prev.filter((x) => x.id !== c.id)]);
@@ -82,16 +82,16 @@ export default function useWorkspace(param) {
     setSending(true);
     setChatError('');
     try {
-      const res = await chatService.sendMessage({ projectId: activeProjectId, content: text });
-      if (!activeProjectId) {
-        skipLoad.current = res.project.id;
-        setActiveId(res.project.id);
-        navigate(`/workspace/${res.project.id}`, { replace: true });
+      const res = await chatService.sendMessage({ projectId: activeId, content: text });
+      if (!activeId) {
+        skipLoad.current = res.conversation.id;
+        setActiveId(res.conversation.id);
+        navigate(`/workspace/${res.conversation.id}`, { replace: true });
       }
-      setActiveTitle(res.project.title);
+      setActiveTitle(res.conversation.title);
       setMessages((m) => [...m, res.assistantMessage]);
       if (res.specification) setSpec(res.specification);
-      upsertProject(res.project);
+      upsertProject(res.conversation);
     } catch (err) {
       setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'error' } : x)));
       setChatError(getErrorMessage(err, 'Your message could not be sent.'));
@@ -109,11 +109,11 @@ export default function useWorkspace(param) {
 
   const regenerate = async () => {
     const last = [...messages].reverse().find((m) => m.role === 'assistant');
-    if (!last || !activeProjectId || sending) return;
+    if (!last || !activeId || sending) return;
     setSending(true);
     setChatError('');
     try {
-      const res = await chatService.regenerateResponse({ projectId: activeProjectId, messageId: last.id });
+      const res = await chatService.regenerateResponse({ projectId: activeId, messageId: last.id });
       setMessages((ms) => ms.map((m) => (m.id === last.id ? res.assistantMessage : m)));
       if (res.specification) setSpec(res.specification);
     } catch (err) {
@@ -126,21 +126,21 @@ export default function useWorkspace(param) {
   // Throws on failure so the spec panel can show a sync error while keeping the local edit.
   const saveSpec = async (next) => {
     setSpec(next);
-    if (activeProjectId) await chatService.saveSpecification({ projectId: activeProjectId, specification: next });
+    if (activeId) await chatService.saveSpecification({ projectId: activeId, specification: next });
   };
 
   const removeProject = async (id) => {
-    await chatService.deleteConversation(id);
+    await chatService.deleteProjectChat(id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
-    if (id === activeProjectId) navigate('/workspace/new');
+    if (id === activeId) navigate('/workspace/new');
   };
 
   return {
-    projects, list, loadList, activeProjectId, activeTitle, messages, spec, initialJob, conv,
-    reloadProject: () => param && param !== 'new' && loadProject(param),
+    conversations, list, loadList, activeId, activeTitle, messages, spec, initialJob, conv,
+    reloadConversation: () => projectId && projectId !== 'new' && loadProject(projectId),
     sending, chatError, dismissChatError: () => setChatError(''),
-    send, retry, regenerate, saveSpec, removeProject,
+    send, retry, regenerate, saveSpec, removeConversation: removeProject,
     startNew: () => navigate('/workspace/new'),
-    selectProject: (id) => navigate(`/workspace/${id}`),
+    selectConversation: (id) => navigate(`/workspace/${id}`),
   };
 }
