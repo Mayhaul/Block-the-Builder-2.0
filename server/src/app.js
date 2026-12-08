@@ -63,4 +63,20 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/", routes);
 
+// Consistent JSON errors for the frontend API.
+app.use((req, res) => {
+    res.status(404).json({ success: false, message: 'API route not found.' });
+});
+
+app.use((error, req, res, next) => {
+    console.error(error);
+    if (res.headersSent) return next(error);
+
+    const status = Number(error.status || error.statusCode) || 500;
+    res.status(status).json({
+        success: false,
+        message: status >= 500 ? 'Internal server error.' : error.message
+    });
+});
+
 export { app };
