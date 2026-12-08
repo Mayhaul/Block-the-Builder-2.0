@@ -82,7 +82,7 @@ export default function useWorkspace(param) {
     setSending(true);
     setChatError('');
     try {
-      const res = await chatService.sendMessage({ conversationId: activeId, content: text });
+      const res = await chatService.sendMessage({ projectId: activeId, content: text });
       if (!activeId) {
         skipLoad.current = res.conversation.id;
         setActiveId(res.conversation.id);
@@ -113,7 +113,7 @@ export default function useWorkspace(param) {
     setSending(true);
     setChatError('');
     try {
-      const res = await chatService.regenerateResponse({ conversationId: activeId, messageId: last.id });
+      const res = await chatService.regenerateResponse({ projectId: activeId, messageId: last.id });
       setMessages((ms) => ms.map((m) => (m.id === last.id ? res.assistantMessage : m)));
       if (res.specification) setSpec(res.specification);
     } catch (err) {
@@ -126,7 +126,7 @@ export default function useWorkspace(param) {
   // Throws on failure so the spec panel can show a sync error while keeping the local edit.
   const saveSpec = async (next) => {
     setSpec(next);
-    if (activeId) await chatService.saveSpecification({ conversationId: activeId, specification: next });
+    if (activeId) await chatService.saveSpecification({ projectId: activeId, specification: next });
   };
 
   const removeConversation = async (id) => {
