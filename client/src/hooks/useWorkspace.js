@@ -89,7 +89,7 @@ export default function useWorkspace(projectId) {
         navigate(`/workspace/${res.conversation.id}`, { replace: true });
       }
       setActiveTitle(res.conversation.title);
-      setMessages((m) => [...m, res.assistantMessage]);
+      setMessages((m) => m.map((message) => message.id === tempId ? res.message : message).filter(Boolean));
       if (res.specification) setSpec(res.specification);
       upsertProject(res.conversation);
     } catch (err) {
