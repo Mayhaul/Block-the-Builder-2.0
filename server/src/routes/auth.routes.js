@@ -1,4 +1,4 @@
-import express from 'express'
+import express, { response } from 'express'
 const router = express.Router();
 import User from '../models/user.model.js';
 import passport from 'passport'
@@ -44,6 +44,7 @@ router.post('/register', async (req,res)=>{
 
 router.use(express.json());
 
+// login lol.
 router.post('/login',
   passport.authenticate('local', { failWithError: true }),
   (req, res) => {
@@ -61,23 +62,40 @@ router.post('/login',
   }
 );
 
-router.post('/logout', (req,res)=>{
-    res.send("Logout the user");
+// logout
+router.post('/logout', (req, res, next) => {
+  req.logout((err) => {
+    if (err) return next(err);
+    res.status(200).json({ message: 'Logged out' });
+  });
 });
 
-router.get('/me', (req,res)=>{
-    res.send("Get authenticated user");
+// tells us which user is logged in
+router.get('/me', (req, res) => {
+  if (!req.user) return res.status(401).json({ message: 'Not logged in' });
+
+  res.status(200).json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      createdAt: req.user.createdAt,
+    },
+  });
 });
 
+// Will implement later.
 router.post('/forgot-password', (req,res)=>{
     res.send("initiate password recovery");
 });
 
+// later
 router.post('/change-password', (req,res)=>{
     res.send("changes password");
 });
 
-router.post('/', (req,res)=>{
+// later
+router.post('/profile', (req,res)=>{
     res.send("update user's profile");
 });
 
