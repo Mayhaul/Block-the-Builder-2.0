@@ -1,30 +1,57 @@
-import express from 'express';
-const app = express();
-import path from "path";
-import { fileURLToPath } from "url";
-import routes from './routes/index.js'; 
-import dotenv from 'dotenv'
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import dotenv from "dotenv";
+import session from "express-session";
+import passport from "passport";
+import LocalStrategy from 'passport-local'
+import User from "./models/user.model.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 dotenv.config();
 
-// app.set('view engine', 'ejs');
-// app.set('views', path.join(__dirname,'views'));
+const app = express();
 
-// app.engine("ejs", ejsMate);
-app.use(express.static(path.join(__dirname, "public")));
-// ---------------- MIDDLEWARES ----------------
+
+
+app.use(session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: true,
+    cookie: {
+        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        httpOnly: true
+    }
+}))
+
+app.use(passport.initialize());
+
+app.use(passport.session());
+
+passport.use(new LocalStrategy(User.authenticate()));
+
+// stores user related info in session while the session is valid.
+passport.serializeUser(User.serializeUser());
+
+// retrieves the user from the stored info in the session.
+passport.deserializeUser(User.deserializeUser());
+
+
+
+import routes from "./routes/index.js";
+
+
+
+app.use(helmet());
+
+app.use(cors({
+    origin: "http://localhost:5173",
+    credentials: true
+}));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use("/", routes);
 
-
-
-
-
-
-// let the modules handle it
-app.use('/', routes);
-
-export {app};
+export { app };

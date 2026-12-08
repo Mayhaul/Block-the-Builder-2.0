@@ -1,8 +1,27 @@
 import express from 'express'
 const router = express.Router();
+import User from '../models/user.model.js';
 
-router.post('/register', (req,res)=>{
-    res.send('registers the user');
+router.post('/register', async (req,res)=>{
+
+    try{
+
+        const {name,email,password} = req.body;
+        
+        const user = new User({
+                username: name,
+                email: email
+        });
+
+    console.log(req.body);
+
+    const registeredUser = await User.register(user,password);
+
+    res.send(registeredUser);
+
+    }catch(e){
+
+    }
 });
 
 router.post('/login', (req,res)=>{
@@ -28,3 +47,5 @@ router.post('/change-password', (req,res)=>{
 router.post('/', (req,res)=>{
     res.send("update user's profile");
 });
+
+export default router;
