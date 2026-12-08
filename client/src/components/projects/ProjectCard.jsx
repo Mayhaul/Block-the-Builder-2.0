@@ -17,7 +17,9 @@ export function ProjectActions({ project, onDownload, onRegenerate, onDelete, co
   return (
     <div className="flex flex-wrap gap-1.5">
       {!compact && <Button size={size} variant="primary" icon={ExternalLink} to={`/projects/${project.id}`}>Open</Button>}
-      {project.conversationId && <Button size={size} icon={MessageSquare} to={`/workspace/${project.conversationId}`} title="Continue conversation">{compact ? 'Continue chat' : 'Chat'}</Button>}
+      <Button size={size} icon={MessageSquare} to={`/workspace/${project.id}`} title="Open this project's conversation">
+        {compact ? 'Open chat' : 'Chat'}
+      </Button>
       <Button size={size} icon={Download} disabled={!canDownload} onClick={() => onDownload(project)}
         title={canDownload ? 'Download schematic' : 'Available once generation completes'}>Download</Button>
       <Button size={size} variant="ghost" icon={RefreshCw} onClick={() => onRegenerate(project)} title="Regenerate structure" aria-label="Regenerate" />
@@ -60,14 +62,14 @@ export default function ProjectCard({ project, view = 'grid', ...actions }) {
 // Light card for dashboards (open action only).
 export function ProjectMiniCard({ project }) {
   return (
-    <Link to={`/projects/${project.id}`} className="panel block transition-transform hover:-translate-y-0.5">
+    <Link to={`/workspace/${project.id}`} className="panel block transition-transform hover:-translate-y-0.5">
       {project.thumbnailUrl ? <img src={project.thumbnailUrl} alt="" className="photo aspect-video w-full object-cover" /> : <PixelThumb seed={project.id} />}
       <div className="space-y-1.5 p-3">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-pixel text-sm leading-snug text-gold-soft">{project.name}</h3><StatusBadge status={project.status} />
         </div>
         <p className="text-xs text-mute">{formatDate(project.createdAt)}</p>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-moss-light">Open project <ExternalLink size={12} /></span>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-moss-light">Open AI chat <MessageSquare size={12} /></span>
       </div>
     </Link>
   );
