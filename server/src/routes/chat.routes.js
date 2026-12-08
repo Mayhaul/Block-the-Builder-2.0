@@ -12,7 +12,7 @@ const requireAuth = (req, res) => {
     return true;
 };
 
-// Each project is one conversation. The Project _id is the conversation ID.
+// Each project owns one chat, identified by Project._id.
 router.get('/conversations', async (req, res, next) => {
     if (!requireAuth(req, res)) return;
 
@@ -97,7 +97,7 @@ router.post('/messages', async (req, res, next) => {
         if (!projectId || !content?.trim()) {
             return res.status(400).json({
                 success: false,
-                message: 'Conversation ID and content are required'
+                message: 'Project ID and content are required'
             });
         }
 
@@ -118,6 +118,7 @@ router.post('/messages', async (req, res, next) => {
         const message = await Message.create({
             projectId: project._id,
             userId: req.user._id,
+            role: 'user',
             content: content.trim()
         });
 
