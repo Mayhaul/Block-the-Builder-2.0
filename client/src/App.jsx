@@ -66,7 +66,7 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/workspace/new" element={<NewStructure />} />
             <Route path="/workspace" element={<Workspace />} />
-            <Route path="/workspace/:conversationId" element={<Workspace />} />
+            <Route path="/workspace/:projectId" element={<Workspace />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/projects/:projectId" element={<ProjectDetail />} />
             <Route path="/settings" element={<Settings />} />
