@@ -1,27 +1,21 @@
 import api from './api';
 import { ENDPOINTS } from '../config/endpoints';
-import { BackendNotConnectedError } from './api';
 import { normalizeSpec } from '../utils/spec';
 
-// Expected (PLACEHOLDER) contract:
-//   list   -> { projects: [...] }
-//   detail -> { project }
-//   project: { id, name, status: draft|processing|completed|failed, createdAt, thumbnailUrl?,
-//              specification?, conversationId?, downloadUrl? | file: { url, name, size } }
-
+// Project responses are normalized here so components use one consistent shape.
 const STATUS = { queued: 'processing', pending: 'processing', running: 'processing', done: 'completed', complete: 'completed', error: 'failed' };
 
 export const normalizeProject = (p) => {
   const spec = normalizeSpec(p.specification || p.spec);
-  const status = (p.status || 'draft').toLowerCase();
+  const status = (p.status || p.latestGeneration?.status || 'draft').toLowerCase();
   return {
-    id: p.id,
+    id: p.id || p._id,
     name: p.name || spec?.name || 'Untitled structure',
     status: STATUS[status] || status,
     createdAt: p.createdAt,
     thumbnailUrl: p.thumbnailUrl || p.thumbnail || null,
     specification: spec,
-    dimensions: spec?.dimensions || p.dimensions || null,
+    dimensions: spec?.dimensions || p.dimensions || p.latestGeneration?.dimensions || null,
     conversationId: p.conversationId || null,
     downloadUrl: p.downloadUrl || p.file?.url || null,
     fileName: p.file?.name || null,
@@ -35,6 +29,12 @@ export const projectService = {
     return (data.projects || data).map(normalizeProject);
   },
 
+  async create({ name }) {
+    const { data } = await api.post(ENDPOINTS.projects.list, { name });
+    if (!data?.project) throw new Error('Create project response did not include a project.');
+    return normalizeProject(data.project);
+  },
+
   async get(id) {
     const { data } = await api.get(ENDPOINTS.projects.detail(id));
     return normalizeProject(data.project || data);
@@ -44,7 +44,7 @@ export const projectService = {
     await api.delete(ENDPOINTS.projects.detail(id));
   },
 
-  // Uses the backend-provided file reference when present, otherwise the (placeholder) download endpoint.
+  // Uses the backend-provided file reference when present, otherwise the download endpoint.
   async download(project) {
     if (project.downloadUrl) {
       window.open(project.downloadUrl, '_blank', 'noopener');
@@ -54,7 +54,7 @@ export const projectService = {
     const url = URL.createObjectURL(res.data);
     const a = document.createElement('a');
     a.href = url;
-    a.download = project.fileName || `${project.name.replace(/\s+/g, '_')}.schem`;
+    a.download = project.fileName || `${project.name.replace(/\\s+/g, '_')}.schem`;
     document.body.appendChild(a);
     a.click();
     a.remove();
