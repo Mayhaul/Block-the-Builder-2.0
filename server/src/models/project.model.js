@@ -8,12 +8,6 @@ const projectSchema = new mongoose.Schema(
             required: true
         },
 
-        conversationId: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Conversation",
-            required: true
-        },
-
         name: {
             type: String,
             required: true,

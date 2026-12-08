@@ -1,9 +1,10 @@
 import express from 'express'
 const router = express.Router();
 import Project from '../models/project.model.js';
+import GenerationJob from '../models/generation.model.js';
 
 // get projects.
-router.get('/', async (req, res) => {
+router.get('/', async (req, res, next) => {
     try {
         if (!req.user) {
             return res.status(401).json({
@@ -12,15 +13,18 @@ router.get('/', async (req, res) => {
             });
         }
 
-        const page = Math.max(1, parseInt(req.query.page) || 1);
-        const limit = Math.min(50, Math.max(1, parseInt(req.query.limit) || 12));
+        // Pagination
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 12));
         const skip = (page - 1) * limit;
 
+        // Only fetch the logged-in user's active projects
         const filter = {
             userId: req.user._id,
             isDeleted: false
         };
 
+        // Fetch projects and count simultaneously
         const [projects, total] = await Promise.all([
             Project.find(filter)
                 .populate({
@@ -35,22 +39,29 @@ router.get('/', async (req, res) => {
             Project.countDocuments(filter)
         ]);
 
-        const formattedProjects = projects.map(project => ({
-            _id: project._id,
-            name: project.name,
-            description: project.description,
-            thumbnailUrl: project.thumbnailUrl,
-            visibility: project.visibility,
-            tags: project.tags,
-            latestGeneration: project.latestGenerationId ? {
-                generationId: project.latestGenerationId._id,
-                status: project.latestGenerationId.status,
-                minecraftVersion: project.latestGenerationId.artifact?.minecraftVersion,
-                dimensions: project.latestGenerationId.artifact?.dimensions
-            } : null,
-            createdAt: project.createdAt,
-            updatedAt: project.updatedAt
-        }));
+        // Format response
+        const formattedProjects = projects.map(project => {
+            const generation = project.latestGenerationId;
+
+            return {
+                _id: project._id,
+                name: project.name,
+                description: project.description,
+                thumbnailUrl: project.thumbnailUrl,
+                visibility: project.visibility,
+                tags: project.tags,
+
+                latestGeneration: generation ? {
+                    generationId: generation._id,
+                    status: generation.status,
+                    minecraftVersion: generation.artifact?.minecraftVersion,
+                    dimensions: generation.artifact?.dimensions
+                } : null,
+
+                createdAt: project.createdAt,
+                updatedAt: project.updatedAt
+            };
+        });
 
         return res.status(200).json({
             success: true,
@@ -64,16 +75,28 @@ router.get('/', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Get projects error:', error);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Failed to fetch projects'
-        });
+        next(error);
     }
 });
 
+router.post('/', async (req,res,next)=>{
+    console.log(req.body);
+        try{
+        const project = await Project.create({
+            userId: req.user._id,
+            name: req.body.name
+        });
 
+        res.status(201).json({
+            success: true,
+            project
+        });
+
+    }catch(e){
+        next(e);
+    }
+
+});
 
 router.get('/:projectId', (req,res)=>{
     res.send("fetch project details");
