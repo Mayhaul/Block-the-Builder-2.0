@@ -175,7 +175,7 @@ npm install
 Create a `.env` file in `server/` and configure the variables used by the server:
 
 ```env
-MONGODB_URI=your_mongodb_connection_string
+MONGO_URI=your_mongodb_connection_string
 SESSION_SECRET=replace_with_a_long_random_secret
 CHAT_SERVICE_URL=http://localhost:8001
 ```
