@@ -1,6 +1,12 @@
 from fastapi import FastAPI
+import httpx
 from fastapi.responses import JSONResponse
+from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from app.prompts.systemprompt import SYSTEM_PROMPT
+from dotenv import load_dotenv
+import os
 
+load_dotenv()
 
 app = FastAPI(
     title="BTB Chat Service",
@@ -29,6 +35,22 @@ async def health_check():
         },
     )
 
+@app.post("/ms1/chat/{projectId}")
+async def chat(projectId: str):
+
+    context = [SystemMessage(content=SYSTEM_PROMPT)]
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(
+            f"{os.getenv('EXPRESS_MESSAGES_API_ENDPOINT')}/{projectId}"
+        )
+
+        messages = response.json()
+
+    return JSONResponse(
+        status_code=200,
+        content=messages
+    )
 
 if __name__ == "__main__":
     import uvicorn
