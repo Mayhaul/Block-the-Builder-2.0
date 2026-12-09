@@ -51,19 +51,14 @@ async def chat(projectId: str, request: dict = Body(...)):
 
     express_messages_endpoint = os.getenv("EXPRESS_MESSAGES_API_ENDPOINT")
     express_save_message_endpoint = os.getenv("EXPRESS_SAVE_MESSAGE_ENDPOINT")
-    internal_api_key = os.getenv("INTERNAL_SERVICE_API_KEY")
-
-    if not express_messages_endpoint or not express_save_message_endpoint or not internal_api_key:
+    if not express_messages_endpoint or not express_save_message_endpoint:
         raise HTTPException(status_code=500, detail="Chat service environment is not configured.")
-
-    headers = {"x-internal-api-key": internal_api_key}
 
     async with httpx.AsyncClient(timeout=60.0) as client:
         # Express has already persisted the current user message. Exclude that
         # exact message from context because it is passed separately as query.
         response = await client.get(
-            f"{express_messages_endpoint.rstrip('/')}/{projectId}",
-            headers=headers
+            f"{express_messages_endpoint.rstrip('/')}/{projectId}"
         )
         response.raise_for_status()
         messages = response.json()
@@ -91,8 +86,7 @@ async def chat(projectId: str, request: dict = Body(...)):
             json={
                 "projectId": projectId,
                 "content": result["content"].strip()
-            },
-            headers=headers
+            }
         )
         save_response.raise_for_status()
         saved_message = save_response.json()
