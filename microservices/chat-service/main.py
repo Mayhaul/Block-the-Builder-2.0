@@ -42,6 +42,7 @@ async def health_check():
 @app.post("/ms1/chat/{projectId}")
 async def chat(projectId: str, request: dict = Body(...)):
     user_message = request.get("content")
+    user_message_id = request.get("messageId")
 
     if not isinstance(user_message, str) or not user_message.strip():
         raise HTTPException(status_code=400, detail="A user message is required.")
@@ -58,8 +59,8 @@ async def chat(projectId: str, request: dict = Body(...)):
     headers = {"x-internal-api-key": internal_api_key}
 
     async with httpx.AsyncClient(timeout=60.0) as client:
-        # Express has already persisted the current user message, so it is
-        # included in this chronological history. Do not append it twice.
+        # Express has already persisted the current user message. Exclude that
+        # exact message from context because it is passed separately as query.
         response = await client.get(
             f"{express_messages_endpoint.rstrip('/')}/{projectId}",
             headers=headers
@@ -68,6 +69,9 @@ async def chat(projectId: str, request: dict = Body(...)):
         messages = response.json()
 
         for message in messages["messages"]:
+            if user_message_id and str(message.get("_id")) == str(user_message_id):
+                continue
+
             if message["role"] == "user":
                 context.append(HumanMessage(content=message["content"]))
             elif message["role"] == "assistant":
