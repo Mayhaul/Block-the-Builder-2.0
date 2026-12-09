@@ -128,6 +128,7 @@ router.post('/messages', async (req, res, next) => {
             `http://localhost:8001/ms1/chat/${project._id}`,
             {
                 projectId: project._id.toString(),
+                messageId: userMessage._id.toString(),
                 content: messageContent
             },
             { timeout: 90000 }
