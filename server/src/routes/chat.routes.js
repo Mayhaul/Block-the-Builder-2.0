@@ -124,8 +124,10 @@ router.post('/messages', async (req, res, next) => {
         project.updatedAt = new Date();
         await project.save();
 
+        const chatServiceUrl = (process.env.CHAT_SERVICE_URL || 'http://localhost:8001').replace(/\/$/, '');
+
         const msResponse = await axios.post(
-            `http://localhost:8001/ms1/chat/${project._id}`,
+            `${chatServiceUrl}/ms1/chat/${project._id}`,
             {
                 projectId: project._id.toString(),
                 messageId: userMessage._id.toString(),
