@@ -107,7 +107,7 @@ Descision 3:
 
         Descision 9:
             The entire flow of how messages are managed:
-            
+
                 FRONTEND
                     |
                     | POST /api/chat/messages
@@ -149,3 +149,10 @@ Descision 3:
                     | Return combined response
                     v
                 FRONTEND    
+
+        Descision 10:
+            - Use Post middlewares for models so there arent any orphan documents in the database/ cloud when the parent is deleted.
+
+        Descision 11: 
+            - Switched from gemini to groq to avoid latency.
+            - gemini flash took 2.5 mins to respond while groq takes 5-6 seconds at max.    
