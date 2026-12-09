@@ -104,3 +104,48 @@ Descision 3:
             - Because both of them serve different purposes.
             - One handles stuff with the user and the other handles stuff from the ms.
             - the logic and middlewares will differ because of this.
+
+        Descision 9:
+            The entire flow of how messages are managed:
+            
+                FRONTEND
+                    |
+                    | POST /api/chat/messages
+                    | { projectId, content }
+                    v
+                EXPRESS
+                    |
+                    | Save user message
+                    |
+                    | POST /ms1/chat/{projectId}
+                    | { projectId, content }
+                    v
+                FASTAPI
+                    |
+                    | 1. Fetch conversation messages
+                    |    from Express internal endpoint
+                    |
+                    | 2. Construct LangChain context
+                    |
+                    | 3. Invoke LLM
+                    |
+                    | 4. Receive structured LLMResponse
+                    |
+                    | POST /internal/ms1/messages
+                    | { projectId, llmResponse }
+                    v
+                EXPRESS
+                    |
+                    | 5. Extract assistant message body
+                    | 6. Save assistant Message in MongoDB
+                    | 7. Return persisted message
+                    v
+                FASTAPI
+                    |
+                    | Return LLMResponse + saved Message
+                    v
+                EXPRESS
+                    |
+                    | Return combined response
+                    v
+                FRONTEND    

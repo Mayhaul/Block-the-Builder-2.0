@@ -6,6 +6,7 @@ from app.prompts.systemprompt import SYSTEM_PROMPT
 from dotenv import load_dotenv
 import os
 from app.models.chatbot import model
+from app.chains.chain import chain
 
 load_dotenv()
 
@@ -38,7 +39,7 @@ async def health_check():
 
 # Manage context- Descision 7. and invoke the LLM with the memory
 @app.post("/ms1/chat/{projectId}")
-async def chat(projectId: str):
+async def chat(projectId: str, userMessage: str):
 
     context = [SystemMessage(content=SYSTEM_PROMPT)]
 
@@ -56,7 +57,7 @@ async def chat(projectId: str):
         elif message["role"] == "assistant":
             context.append(AIMessage(content=message["content"]))
 
-
+    result = await chain.ainvoke({'context': context, 'query': userMessage})
 
     return JSONResponse(
         status_code=200,

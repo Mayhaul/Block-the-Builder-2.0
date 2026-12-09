@@ -4,6 +4,7 @@ import Project from '../models/project.model.js';
 import Message from '../models/message.model.js';
 import BuildSpecification from '../models/specs.model.js';
 import GenerationJob from '../models/generation.model.js';
+import axios from 'axios';
 
 const router = express.Router();
 
@@ -123,11 +124,22 @@ router.post('/messages', async (req, res, next) => {
         project.updatedAt = new Date();
         await project.save();
 
+        // send the ms1 api endpoint the user's message so it can then invoke the llm.
+        const msResponse = await axios.post(
+            `http://localhost:8001/ms1/chat/${project._id}`,
+        {
+            projectId: project._id.toString(),
+            content: messageContent
+        }
+            );
+
         return res.status(201).json({
             success: true,
             conversation: conversationDTO(project),
-            message
+            message,
+            assistantResponse: msResponse.data
         });
+        
     } catch (error) {
         next(error);
     }
