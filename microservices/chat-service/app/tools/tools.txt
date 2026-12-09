@@ -1,0 +1,2 @@
+we will define the tools we have(in the next microservice) so our model will break down the structure into smaller parts but remain grounded to the tools we have.
+it should not have halucinated capabilities.
