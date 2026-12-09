@@ -84,7 +84,7 @@ router.get('/conversations/:projectId', async (req, res, next) => {
     }
 });
 
-// Save a user's chat message. AI responses will be added when the Chat MS is integrated.
+// Save a user's chat message and request an AI response from the Chat Microservice.
 router.post('/messages', async (req, res, next) => {
     if (!requireAuth(req, res)) return;
 
@@ -114,7 +114,7 @@ router.post('/messages', async (req, res, next) => {
             });
         }
 
-        const message = await Message.create({
+        const userMessage = await Message.create({
             projectId: project._id,
             userId: req.user._id,
             role: 'user',
@@ -124,22 +124,22 @@ router.post('/messages', async (req, res, next) => {
         project.updatedAt = new Date();
         await project.save();
 
-        // send the ms1 api endpoint the user's message so it can then invoke the llm.
         const msResponse = await axios.post(
             `http://localhost:8001/ms1/chat/${project._id}`,
-        {
-            projectId: project._id.toString(),
-            content: messageContent
-        }
-            );
+            {
+                projectId: project._id.toString(),
+                content: messageContent
+            },
+            { timeout: 90000 }
+        );
 
         return res.status(201).json({
             success: true,
             conversation: conversationDTO(project),
-            message,
-            assistantResponse: msResponse.data
+            userMessage,
+            assistantMessage: msResponse.data.assistantMessage,
+            llmResponse: msResponse.data.llmResponse
         });
-        
     } catch (error) {
         next(error);
     }
