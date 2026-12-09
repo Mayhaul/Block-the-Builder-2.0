@@ -20,6 +20,7 @@ export default function useWorkspace(projectId) {
   const skipLoad = useRef(null);
   const loadSeq = useRef(0);
   const tmpSeq = useRef(0);
+  const recoveryRef = useRef(false);
   const listRef = useRef([]);
   listRef.current = conversations;
 
@@ -74,10 +75,67 @@ export default function useWorkspace(projectId) {
   const upsertProject = (c) =>
     setConversations((prev) => [c, ...prev.filter((x) => x.id !== c.id)]);
 
+  // Recover responses that were saved by the backend after the original POST timed out.
+  const recoverAssistantReply = async ({ knownProjectId, knownProjectIds, tempId }) => {
+    if (recoveryRef.current) return;
+    recoveryRef.current = true;
+    try {
+      let targetId = knownProjectId;
+      for (let attempt = 0; attempt < 40; attempt++) {
+        if (!targetId) {
+          const projects = await chatService.listProjects();
+          const created = projects.find((p) => !knownProjectIds.includes(p.id));
+          if (created) {
+            targetId = created.id;
+            setActiveId(created.id);
+            setActiveTitle(created.title);
+            skipLoad.current = created.id;
+            navigate(`/workspace/${created.id}`, { replace: true });
+            upsertProject(created);
+          }
+        }
+
+        if (targetId) {
+          const res = await chatService.getProjectChat(targetId);
+          const userMessage = res.messages.find((m) => m.role === 'user' && m.content === messagesPendingContent.current);
+          const assistantAfterUser = userMessage
+            ? res.messages.find((m) => m.role === 'assistant' && new Date(m.createdAt) >= new Date(userMessage.createdAt))
+            : null;
+
+          if (res.messages.length) {
+            setMessages((current) => {
+              const withoutTemp = current.filter((m) => m.id !== tempId);
+              const merged = [...res.messages];
+              return merged.length ? merged : withoutTemp;
+            });
+          }
+          if (assistantAfterUser) {
+            setSpec(res.specification);
+            setActiveId(res.conversation.id);
+            setActiveTitle(res.conversation.title);
+            upsertProject(res.conversation);
+            setChatError('');
+            return;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+      setChatError('The request is still processing. Your conversation will update when the assistant response is saved.');
+    } catch (err) {
+      setChatError(getErrorMessage(err, 'Could not check for the assistant response.'));
+    } finally {
+      recoveryRef.current = false;
+    }
+  };
+
+  const messagesPendingContent = useRef('');
+
   const send = async (content) => {
     const text = content.trim();
     if (!text || sending) return;
     const tempId = `tmp-${++tmpSeq.current}`;
+    const knownProjectIds = conversations.map((c) => c.id);
+    messagesPendingContent.current = text;
     setMessages((m) => [...m, { id: tempId, role: 'user', content: text, createdAt: new Date().toISOString(), status: 'sent' }]);
     setSending(true);
     setChatError('');
@@ -93,8 +151,10 @@ export default function useWorkspace(projectId) {
       if (res.specification) setSpec(res.specification);
       upsertProject(res.conversation);
     } catch (err) {
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'error' } : x)));
-      setChatError(getErrorMessage(err, 'Your message could not be sent.'));
+      // The POST may time out while FastAPI is still generating and later persisting its reply.
+      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'pending' } : x)));
+      setChatError('Waiting for the assistant response…');
+      void recoverAssistantReply({ knownProjectId: activeId, knownProjectIds, tempId });
     } finally {
       setSending(false);
     }
