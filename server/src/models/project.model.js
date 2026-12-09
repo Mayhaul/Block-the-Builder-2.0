@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import Message from "./message.model.js";
 
 const projectSchema = new mongoose.Schema(
     {
@@ -55,6 +56,14 @@ const projectSchema = new mongoose.Schema(
 projectSchema.index({
     userId: 1,
     updatedAt: -1
+});
+
+// Projects are soft-deleted through findOneAndUpdate.
+// Once the project is marked as deleted, remove its conversation history.
+projectSchema.post("findOneAndUpdate", async function (project) {
+    if (project?.isDeleted) {
+        await Message.deleteMany({ projectId: project._id });
+    }
 });
 
 const Project = mongoose.model("Project", projectSchema);
