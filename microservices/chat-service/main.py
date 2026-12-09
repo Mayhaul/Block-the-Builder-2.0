@@ -51,6 +51,7 @@ async def chat(projectId: str, request: dict = Body(...)):
 
     express_messages_endpoint = os.getenv("EXPRESS_MESSAGES_API_ENDPOINT")
     express_save_message_endpoint = os.getenv("EXPRESS_SAVE_MESSAGE_ENDPOINT")
+    
     if not express_messages_endpoint or not express_save_message_endpoint:
         raise HTTPException(status_code=500, detail="Chat service environment is not configured.")
 
@@ -85,7 +86,8 @@ async def chat(projectId: str, request: dict = Body(...)):
             express_save_message_endpoint,
             json={
                 "projectId": projectId,
-                "content": result["content"].strip()
+                "content": result["content"].strip(),
+                "role": 'assistant'
             }
         )
         save_response.raise_for_status()
