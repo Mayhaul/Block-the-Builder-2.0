@@ -28,7 +28,7 @@ const requireInternalAuth = (req, res, next) => {
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 // Fetch the persisted conversation messages for the Chat Microservice.
-router.get('/conversations/:projectId/messages', requireInternalAuth, async (req, res, next) => {
+router.get('/conversations/:projectId', async (req, res, next) => {
     if (!validId(req.params.projectId)) {
         return res.status(400).json({
             success: false,
@@ -67,5 +67,7 @@ router.get('/conversations/:projectId/messages', requireInternalAuth, async (req
         next(error);
     }
 });
+
+// Route to append AI message into mongoDB.
 
 export default router;

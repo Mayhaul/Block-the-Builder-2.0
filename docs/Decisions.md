@@ -84,3 +84,23 @@ Descision 3:
     Descision 6:
         Schema designs. add it later.
         tho its inspired from: https://www.mongodb.com/company/blog/mongodb/6-rules-of-thumb-for-mongodb-schema-design
+
+    Descision 7:
+        How do we preserve in chat memory for every user and project?
+        How do we maintain safe concurrency?    
+        imagine 2 people using the app at the same time:
+            -if we have declared a global memory list then each request would use that same list. irrespective of who the user is or which project it is.
+            -therefore for each request we make a new memory list with the system prompt in it.
+            -then from the projectId we fetch all the messages of that conversation.
+            -add them in the memory list and then invoke the LLM with that memory list.
+            -all the previously created lists for the same project will be deleted as their scope ends.. so this is optimal.
+
+        Descision 8:    
+        We make different API endpoints for:
+            -Client -to- Server
+            -Microservice -to- Server
+
+            Why?
+            - Because both of them serve different purposes.
+            - One handles stuff with the user and the other handles stuff from the ms.
+            - the logic and middlewares will differ because of this.
