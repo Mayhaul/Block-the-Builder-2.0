@@ -47,51 +47,109 @@ async def chat(projectId: str, request: dict = Body(...)):
     if not isinstance(user_message, str) or not user_message.strip():
         raise HTTPException(status_code=400, detail="A user message is required.")
 
-    context = [SystemMessage(content=SYSTEM_PROMPT)]
+    if not isinstance(user_message_id, str) or not user_message_id.strip():
+        raise HTTPException(status_code=400, detail="A persisted user message ID is required.")
 
     express_messages_endpoint = os.getenv("EXPRESS_MESSAGES_API_ENDPOINT")
     express_save_message_endpoint = os.getenv("EXPRESS_SAVE_MESSAGE_ENDPOINT")
-    
+
     if not express_messages_endpoint or not express_save_message_endpoint:
         raise HTTPException(status_code=500, detail="Chat service environment is not configured.")
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        # Express has already persisted the current user message. Exclude that
-        # exact message from context because it is passed separately as query.
-        response = await client.get(
-            f"{express_messages_endpoint.rstrip('/')}/{projectId}"
-        )
-        response.raise_for_status()
-        messages = response.json()
+    context = [SystemMessage(content=SYSTEM_PROMPT)]
 
-        for message in messages["messages"]:
-            if user_message_id and str(message.get("_id")) == str(user_message_id):
+    async with httpx.AsyncClient(timeout=85.0) as client:
+        try:
+            response = await client.get(
+                f"{express_messages_endpoint.rstrip('/')}/{projectId}"
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            raise HTTPException(
+                status_code=502,
+                detail="Could not retrieve conversation history from Express."
+            ) from error
+
+        try:
+            messages = response.json().get("messages")
+        except (ValueError, AttributeError) as error:
+            raise HTTPException(
+                status_code=502,
+                detail="Express returned an invalid conversation response."
+            ) from error
+
+        if not isinstance(messages, list):
+            raise HTTPException(
+                status_code=502,
+                detail="Express returned an invalid conversation response."
+            )
+
+        # The current user message must already exist in this project's history.
+        # It is passed separately as query, so it must not also enter the context.
+        current_message = next(
+            (
+                message for message in messages
+                if str(message.get("_id")) == user_message_id
+                and message.get("role") == "user"
+            ),
+            None
+        )
+
+        if current_message is None:
+            raise HTTPException(
+                status_code=400,
+                detail="The supplied user message was not found in this conversation."
+            )
+
+        for message in messages:
+            if str(message.get("_id")) == user_message_id:
                 continue
 
-            if message["role"] == "user":
+            if message.get("role") == "user":
                 context.append(HumanMessage(content=message["content"]))
-            elif message["role"] == "assistant":
+            elif message.get("role") == "assistant":
                 context.append(AIMessage(content=message["content"]))
 
-        result = await chain.ainvoke({
-            "context": context,
-            "query": user_message.strip()
-        })
+        try:
+            result = await chain.ainvoke({
+                "context": context,
+                "query": user_message.strip()
+            })
+        except Exception as error:
+            raise HTTPException(
+                status_code=502,
+                detail="The language model failed to generate a response."
+            ) from error
 
-        if not isinstance(result, dict) or not isinstance(result.get("content"), str) or not result["content"].strip():
+        if (
+            not isinstance(result, dict)
+            or not isinstance(result.get("content"), str)
+            or not result["content"].strip()
+        ):
             raise HTTPException(status_code=502, detail="The LLM returned an invalid response.")
 
-        # Send only the field required by the Message model to Express.
-        save_response = await client.post(
-            express_save_message_endpoint,
-            json={
-                "projectId": projectId,
-                "content": result["content"].strip(),
-                "role": 'assistant'
-            }
-        )
-        save_response.raise_for_status()
-        saved_message = save_response.json()
+        # Express owns persistence and assigns the assistant role itself.
+        try:
+            save_response = await client.post(
+                express_save_message_endpoint,
+                json={
+                    "projectId": projectId,
+                    "content": result["content"].strip()
+                }
+            )
+            save_response.raise_for_status()
+            saved_message = save_response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise HTTPException(
+                status_code=502,
+                detail="The assistant response could not be saved by Express."
+            ) from error
+
+        if not isinstance(saved_message, dict) or not isinstance(saved_message.get("message"), dict):
+            raise HTTPException(
+                status_code=502,
+                detail="Express returned an invalid saved-message response."
+            )
 
     return {
         "success": True,
