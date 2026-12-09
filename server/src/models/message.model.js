@@ -26,6 +26,12 @@ const messageSchema = new mongoose.Schema(
             required: true
         },
 
+        // Preserve the structured output returned by the LLM alongside display text.
+        llmResponse: {
+            type: mongoose.Schema.Types.Mixed,
+            default: undefined
+        },
+
         status: {
             type: String,
             enum: ["sent", "pending", "failed"],
