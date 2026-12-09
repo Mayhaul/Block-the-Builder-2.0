@@ -86,25 +86,31 @@ async def chat(projectId: str, request: dict = Body(...)):
 
         # The current user message must already exist in this project's history.
         # It is passed separately as query, so it must not also enter the context.
-        current_message = next(
+        current_message_index = next(
             (
-                message for message in messages
+                index for index, message in enumerate(messages)
                 if str(message.get("_id")) == user_message_id
                 and message.get("role") == "user"
             ),
             None
         )
 
-        if current_message is None:
+        if current_message_index is None:
             raise HTTPException(
                 status_code=400,
                 detail="The supplied user message was not found in this conversation."
             )
 
-        for message in messages:
-            if str(message.get("_id")) == user_message_id:
-                continue
+        current_message = messages[current_message_index]
+        if current_message.get("content") != user_message.strip():
+            raise HTTPException(
+                status_code=400,
+                detail="The supplied content does not match the persisted user message."
+            )
 
+        # Only include messages before this user message. This prevents a
+        # concurrent, later message from leaking into an earlier request's context.
+        for message in messages[:current_message_index]:
             if message.get("role") == "user":
                 context.append(HumanMessage(content=message["content"]))
             elif message.get("role") == "assistant":
