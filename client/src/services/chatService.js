@@ -46,7 +46,8 @@ export const chatService = {
     const { data } = await api.post(ENDPOINTS.chat.sendMessage, { projectId, content });
     return {
       conversation: normProject(data.conversation || data.project),
-      message: normMessage(data.assistantMessage || data.message),
+      userMessage: normMessage(data.userMessage),
+      assistantMessage: normMessage(data.assistantMessage || data.message),
       specification: normalizeSpec(data.specification),
     };
   },
