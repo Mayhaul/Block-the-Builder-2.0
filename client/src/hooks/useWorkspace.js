@@ -147,14 +147,19 @@ export default function useWorkspace(projectId) {
         navigate(`/workspace/${res.conversation.id}`, { replace: true });
       }
       setActiveTitle(res.conversation.title);
-      setMessages((m) => m.map((message) => message.id === tempId ? res.message : message).filter(Boolean));
+      setMessages((m) => [...m.map((message) => message.id === tempId ? res.userMessage : message).filter(Boolean), res.assistantMessage].filter(Boolean));
       if (res.specification) setSpec(res.specification);
       upsertProject(res.conversation);
     } catch (err) {
-      // The POST may time out while FastAPI is still generating and later persisting its reply.
-      setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'pending' } : x)));
-      setChatError('Waiting for the assistant response…');
-      void recoverAssistantReply({ knownProjectId: activeId, knownProjectIds, tempId });
+      if (err.response) {
+        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'error' } : x)));
+        setChatError(getErrorMessage(err, 'Your message could not be sent.'));
+      } else {
+        // The POST may time out while FastAPI is still generating and later persisting its reply.
+        setMessages((m) => m.map((x) => (x.id === tempId ? { ...x, status: 'pending' } : x)));
+        setChatError('Waiting for the assistant response…');
+        void recoverAssistantReply({ knownProjectId: activeId, knownProjectIds, tempId });
+      }
     } finally {
       setSending(false);
     }
