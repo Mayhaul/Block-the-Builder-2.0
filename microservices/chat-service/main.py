@@ -134,7 +134,8 @@ async def chat(projectId: str, request: dict = Body(...)):
                 express_save_message_endpoint,
                 json={
                     "projectId": projectId,
-                    "content": result["content"].strip()
+                    "content": result["content"].strip(),
+                    "llmResponse": result
                 }
             )
             save_response.raise_for_status()
