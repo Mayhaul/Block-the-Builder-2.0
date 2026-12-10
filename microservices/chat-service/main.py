@@ -154,6 +154,11 @@ async def chat(projectId: str, request: dict = Body(...)):
                     detail="The LLM marked the specification as updated but returned no specification object."
                 )
 
+            print(
+                "LLM SPECIFICATION DIMENSIONS:",
+                repr(specification.get("dimensions"))
+            )
+
             try:
                 specification_response = await client.post(
                     express_save_specification_endpoint,
