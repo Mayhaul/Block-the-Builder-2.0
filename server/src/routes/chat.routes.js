@@ -141,7 +141,8 @@ router.post('/messages', async (req, res, next) => {
             conversation: conversationDTO(project),
             userMessage,
             assistantMessage: msResponse.data.assistantMessage,
-            llmResponse: msResponse.data.llmResponse
+            llmResponse: msResponse.data.llmResponse,
+            specification: msResponse.data.specification || null
         });
     } catch (error) {
         next(error);
