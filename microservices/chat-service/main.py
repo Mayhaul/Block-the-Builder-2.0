@@ -37,8 +37,7 @@ async def health_check():
     )
 
 
-# Rebuild request-scoped conversation context, invoke the LLM,
-# and ask Express to persist the assistant message.
+# Rebuild request-scoped context, invoke the LLM, and delegate persistence to Express.
 @app.post("/ms1/chat/{projectId}")
 async def chat(projectId: str, request: dict = Body(...)):
     user_message = request.get("content")
@@ -56,6 +55,11 @@ async def chat(projectId: str, request: dict = Body(...)):
     if not express_messages_endpoint or not express_save_message_endpoint:
         raise HTTPException(status_code=500, detail="Chat service environment is not configured.")
 
+    express_save_specification_endpoint = os.getenv(
+        "EXPRESS_SAVE_SPECIFICATION_ENDPOINT",
+        f"{express_save_message_endpoint.rsplit('/', 1)[0]}/specifications"
+    )
+
     context = [SystemMessage(content=SYSTEM_PROMPT)]
 
     async with httpx.AsyncClient(timeout=85.0) as client:
@@ -71,7 +75,9 @@ async def chat(projectId: str, request: dict = Body(...)):
             ) from error
 
         try:
-            messages = response.json().get("messages")
+            history_payload = response.json()
+            messages = history_payload.get("messages")
+            current_specification = history_payload.get("specification")
         except (ValueError, AttributeError) as error:
             raise HTTPException(
                 status_code=502,
@@ -84,8 +90,6 @@ async def chat(projectId: str, request: dict = Body(...)):
                 detail="Express returned an invalid conversation response."
             )
 
-        # The current user message must already exist in this project's history.
-        # It is passed separately as query, so it must not also enter the context.
         current_message_index = next(
             (
                 index for index, message in enumerate(messages)
@@ -108,8 +112,13 @@ async def chat(projectId: str, request: dict = Body(...)):
                 detail="The supplied content does not match the persisted user message."
             )
 
-        # Only include messages before this user message. This prevents a
-        # concurrent, later message from leaking into an earlier request's context.
+        # The saved specification is explicit context, separate from chat history.
+        context.append(SystemMessage(
+            content="CURRENT SAVED SPECIFICATION (JSON):\n"
+            + (str(current_specification) if current_specification else "null")
+        ))
+
+        # Only include messages preceding this request's user message.
         for message in messages[:current_message_index]:
             if message.get("role") == "user":
                 context.append(HumanMessage(content=message["content"]))
@@ -119,6 +128,7 @@ async def chat(projectId: str, request: dict = Body(...)):
         try:
             result = await chain.ainvoke({
                 "context": context,
+                "specification": current_specification or {},
                 "query": user_message.strip()
             })
         except Exception as error:
@@ -134,7 +144,33 @@ async def chat(projectId: str, request: dict = Body(...)):
         ):
             raise HTTPException(status_code=502, detail="The LLM returned an invalid response.")
 
-        # Express owns persistence and assigns the assistant role itself.
+        saved_specification = None
+        if result.get("specificationUpdated") is True:
+            specification = result.get("specification")
+            if not isinstance(specification, dict):
+                raise HTTPException(
+                    status_code=502,
+                    detail="The LLM marked the specification as updated but returned no specification object."
+                )
+
+            try:
+                specification_response = await client.post(
+                    express_save_specification_endpoint,
+                    json={
+                        "projectId": projectId,
+                        "specification": specification
+                    }
+                )
+                specification_response.raise_for_status()
+                specification_payload = specification_response.json()
+                saved_specification = specification_payload.get("specification")
+            except (httpx.HTTPError, ValueError, AttributeError) as error:
+                raise HTTPException(
+                    status_code=502,
+                    detail="The specification could not be saved by Express."
+                ) from error
+
+        # Express owns assistant-message persistence and assigns the assistant role.
         try:
             save_response = await client.post(
                 express_save_message_endpoint,
@@ -162,7 +198,8 @@ async def chat(projectId: str, request: dict = Body(...)):
         "success": True,
         "projectId": projectId,
         "assistantMessage": saved_message["message"],
-        "llmResponse": result
+        "llmResponse": result,
+        "specification": saved_specification
     }
 
 
