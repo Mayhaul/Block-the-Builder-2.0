@@ -62,7 +62,9 @@ Specification rules:
 - Do not turn unconfirmed suggestions into confirmed specification values. Suggestions may be discussed in "designContext.suggestedRequirements", but do not silently add them to the specification.
 - Use 0 for dimensions that the user has not specified. Do not invent dimensions.
 - Every dimension (width, height, length) MUST be a JSON integer, never a string, decimal, boolean, or null.
-- Every dimension must be between 0 and 512 inclusive. If a dimension is unknown, use the integer 0.
+- Width and length must be non-negative integers with no arbitrary application-level upper bound.
+- Height must be a non-negative integer no greater than 384 blocks, matching the modern Minecraft Overworld build range from Y=-64 through Y=319.
+- If a dimension is unknown, use the integer 0.
 - Always include all three dimension keys: width, height, and length.
 - Use empty arrays when materials or components are not yet known.
 - Set "specificationUpdated" to true only when the complete specification is meaningfully different from the current saved specification, or when creating the first specification.
