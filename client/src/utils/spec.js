@@ -30,7 +30,8 @@ export function validateSpec(spec) {
   if (!spec.name.trim()) errors.name = 'Give the structure a name.';
   ['width', 'height', 'length'].forEach((k) => {
     const v = Number(spec.dimensions[k]);
-    if (!Number.isInteger(v) || v < 1 || v > 512) errors[k] = 'Whole number from 1 to 512.';
+    if (!Number.isSafeInteger(v) || v < 1) errors[k] = 'Enter a positive whole number.';
+    else if (k === 'height' && v > 384) errors[k] = 'Maximum height is 384 blocks (modern Minecraft Overworld build limit).';
   });
   if (spec.materials.length === 0) errors.materials = 'Add at least one material.';
   if (spec.components.length === 0) errors.components = 'Add at least one component.';

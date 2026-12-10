@@ -169,14 +169,39 @@ router.put('/conversations/:projectId/specification', async (req, res, next) => 
             return res.status(400).json({ success: false, message: 'A valid specification is required.' });
         }
 
+        const dimensions = input.dimensions;
+        if (!dimensions || typeof dimensions !== 'object' || Array.isArray(dimensions)) {
+            return res.status(400).json({ success: false, message: 'Specification dimensions are required.' });
+        }
+
+        const dimensionKeys = ['width', 'height', 'length'];
+        const invalidDimensions = Object.fromEntries(
+            dimensionKeys
+                .filter((key) => {
+                    const value = dimensions[key];
+                    return !Number.isSafeInteger(value) ||
+                        value < 0 ||
+                        (key === 'height' && value > 384);
+                })
+                .map((key) => [key, dimensions[key] ?? 'missing'])
+        );
+
+        if (Object.keys(invalidDimensions).length) {
+            return res.status(400).json({
+                success: false,
+                message: 'Width and length must be non-negative safe integers. Height must be an integer from 0 to 384 blocks.',
+                invalidDimensions
+            });
+        }
+
         const specificationData = {
             name: String(input.name || '').trim(),
             type: String(input.type || 'Building').trim(),
             style: String(input.style || 'Other').trim(),
             dimensions: {
-                width: Number(input.dimensions?.width) || 0,
-                height: Number(input.dimensions?.height) || 0,
-                length: Number(input.dimensions?.length) || 0
+                width: dimensions.width,
+                height: dimensions.height,
+                length: dimensions.length
             },
             complexity: String(input.complexity || 'Medium'),
             materials: Array.isArray(input.materials) ? input.materials.map(String) : [],

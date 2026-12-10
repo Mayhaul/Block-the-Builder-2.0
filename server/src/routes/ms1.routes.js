@@ -159,19 +159,20 @@ router.post('/specifications', async (req, res, next) => {
     const dimensionKeys = ['width', 'height', 'length'];
     const invalidDimensions = Object.fromEntries(
         dimensionKeys
-            .filter((key) =>
-                !Object.prototype.hasOwnProperty.call(dimensions, key) ||
-                !Number.isInteger(dimensions[key]) ||
-                dimensions[key] < 0 ||
-                dimensions[key] > 512
-            )
+            .filter((key) => {
+                const value = dimensions[key];
+                return !Object.prototype.hasOwnProperty.call(dimensions, key) ||
+                    !Number.isSafeInteger(value) ||
+                    value < 0 ||
+                    (key === 'height' && value > 384);
+            })
             .map((key) => [key, dimensions[key] ?? 'missing'])
     );
 
     if (Object.keys(invalidDimensions).length > 0) {
         return res.status(400).json({
             success: false,
-            message: 'Specification dimensions must be JSON integers between 0 and 512.',
+            message: 'Width and length must be non-negative safe integers. Height must be an integer from 0 to 384 blocks.',
             invalidDimensions
         });
     }

@@ -49,10 +49,15 @@ def normalize_specification_dimensions(specification: dict) -> dict:
                 detail=f"The LLM returned an invalid {key} dimension."
             )
 
-        if value < 0 or value > 512:
+        if value < 0 or (key == "height" and value > 384):
+            limit_message = (
+                "Minecraft Overworld build height is limited to 384 blocks."
+                if key == "height"
+                else "Dimensions must be non-negative integers."
+            )
             raise HTTPException(
                 status_code=502,
-                detail=f"The LLM returned an out-of-range {key} dimension."
+                detail=f"The LLM returned an invalid {key} dimension. {limit_message}"
             )
         normalized[key] = value
 
