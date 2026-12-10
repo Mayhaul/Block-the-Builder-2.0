@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Body
+import logging
 import httpx
 import json
 from fastapi.responses import JSONResponse
@@ -9,6 +10,8 @@ import os
 from app.chains.chain import chain
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 def normalize_specification_dimensions(specification: dict) -> dict:
     """Ensure the specification always contains valid integer dimensions."""
@@ -188,6 +191,10 @@ async def chat(projectId: str, request: dict = Body(...)):
                 "query": user_message.strip()
             })
         except Exception as error:
+            logger.exception(
+                "LLM CHAIN INVOCATION FAILED | project_id=%s",
+                projectId
+            )
             raise HTTPException(
                 status_code=502,
                 detail="The language model failed to generate a response."
