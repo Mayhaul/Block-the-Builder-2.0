@@ -165,10 +165,27 @@ async def chat(projectId: str, request: dict = Body(...)):
                 specification_response.raise_for_status()
                 specification_payload = specification_response.json()
                 saved_specification = specification_payload.get("specification")
-            except (httpx.HTTPError, ValueError, AttributeError) as error:
+            except httpx.HTTPStatusError as error:
+                print(
+                    "EXPRESS SPECIFICATION SAVE FAILED:",
+                    error.response.status_code,
+                    error.response.text
+                )
                 raise HTTPException(
                     status_code=502,
                     detail="The specification could not be saved by Express."
+                ) from error
+            except httpx.RequestError as error:
+                print("SPECIFICATION SAVE REQUEST ERROR:", repr(error))
+                raise HTTPException(
+                    status_code=502,
+                    detail="Could not reach Express while saving the specification."
+                ) from error
+            except (ValueError, AttributeError) as error:
+                print("INVALID EXPRESS SPECIFICATION RESPONSE:", repr(error))
+                raise HTTPException(
+                    status_code=502,
+                    detail="Express returned an invalid specification-save response."
                 ) from error
 
         # Express owns assistant-message persistence and assigns the assistant role.
