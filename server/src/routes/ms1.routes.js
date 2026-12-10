@@ -157,24 +157,26 @@ router.post('/specifications', async (req, res, next) => {
     }
 
     const dimensionKeys = ['width', 'height', 'length'];
-    const dimensionValues = dimensionKeys.map((key) => Number(dimensions[key]));
     const invalidDimensions = Object.fromEntries(
         dimensionKeys
-            .map((key, index) => [key, dimensions[key]])
-            .filter(([, value], index) =>
-                !Number.isInteger(dimensionValues[index]) ||
-                dimensionValues[index] < 0 ||
-                dimensionValues[index] > 512
+            .filter((key) =>
+                !Object.prototype.hasOwnProperty.call(dimensions, key) ||
+                !Number.isInteger(dimensions[key]) ||
+                dimensions[key] < 0 ||
+                dimensions[key] > 512
             )
+            .map((key) => [key, dimensions[key] ?? 'missing'])
     );
 
     if (Object.keys(invalidDimensions).length > 0) {
         return res.status(400).json({
             success: false,
-            message: 'Specification dimensions must be whole numbers between 0 and 512.',
+            message: 'Specification dimensions must be JSON integers between 0 and 512.',
             invalidDimensions
         });
     }
+
+    const dimensionValues = dimensionKeys.map((key) => dimensions[key]);
 
     if (
         (specification.materials !== undefined && !Array.isArray(specification.materials)) ||
