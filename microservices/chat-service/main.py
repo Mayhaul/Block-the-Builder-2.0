@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException, Body
 import httpx
+import json
 from fastapi.responses import JSONResponse
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.prompts.systemprompt import SYSTEM_PROMPT
@@ -128,7 +129,7 @@ async def chat(projectId: str, request: dict = Body(...)):
         try:
             result = await chain.ainvoke({
                 "context": context,
-                "specification": current_specification or {},
+                "specification": json.dumps(current_specification or {}, ensure_ascii=False),
                 "query": user_message.strip()
             })
         except Exception as error:
