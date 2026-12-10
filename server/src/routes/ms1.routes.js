@@ -2,12 +2,13 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Project from '../models/project.model.js';
 import Message from '../models/message.model.js';
+import BuildSpecification from '../models/specs.model.js';
 
 const router = express.Router();
 
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-// Fetch the persisted conversation messages for the Chat Microservice.
+// Fetch persisted conversation history and the current specification for the Chat Microservice.
 router.get('/conversations/:projectId', async (req, res, next) => {
     if (!validId(req.params.projectId)) {
         return res.status(400).json({
@@ -31,17 +32,23 @@ router.get('/conversations/:projectId', async (req, res, next) => {
             });
         }
 
-        const messages = await Message.find({
-            projectId: project._id,
-            userId: project.userId
-        })
-            .sort({ createdAt: 1, _id: 1 })
-            .lean();
+        const [messages, specification] = await Promise.all([
+            Message.find({
+                projectId: project._id,
+                userId: project.userId
+            })
+                .sort({ createdAt: 1, _id: 1 })
+                .lean(),
+            BuildSpecification.findOne({ projectId: project._id })
+                .sort({ version: -1 })
+                .lean()
+        ]);
 
         return res.status(200).json({
             success: true,
             projectId: project._id,
-            messages
+            messages,
+            specification
         });
     } catch (error) {
         next(error);
@@ -109,6 +116,115 @@ router.post('/messages', async (req, res, next) => {
         return res.status(201).json({
             success: true,
             message
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Persist the complete specification returned by the Chat Microservice.
+// One mutable draft specification is maintained per project for now.
+router.post('/specifications', async (req, res, next) => {
+    const { projectId, specification } = req.body;
+
+    if (!projectId || !validId(projectId)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Invalid project ID.'
+        });
+    }
+
+    if (!specification || typeof specification !== 'object' || Array.isArray(specification)) {
+        return res.status(400).json({
+            success: false,
+            message: 'A specification object is required.'
+        });
+    }
+
+    if (typeof specification.name !== 'string' || typeof specification.type !== 'string') {
+        return res.status(400).json({
+            success: false,
+            message: 'Specification name and type must be strings.'
+        });
+    }
+
+    const dimensions = specification.dimensions;
+    if (!dimensions || typeof dimensions !== 'object' || Array.isArray(dimensions)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Specification dimensions are required.'
+        });
+    }
+
+    const dimensionValues = ['width', 'height', 'length'].map((key) => Number(dimensions[key]));
+    if (dimensionValues.some((value) => !Number.isFinite(value) || value < 0 || value > 512)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Specification dimensions must be numbers between 0 and 512.'
+        });
+    }
+
+    if (
+        (specification.materials !== undefined && !Array.isArray(specification.materials)) ||
+        (specification.components !== undefined && !Array.isArray(specification.components))
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: 'Materials and components must be arrays.'
+        });
+    }
+
+    try {
+        const project = await Project.findOne({
+            _id: projectId,
+            isDeleted: { $ne: true }
+        }).select('_id');
+
+        if (!project) {
+            return res.status(404).json({
+                success: false,
+                message: 'Project not found.'
+            });
+        }
+
+        const specificationData = {
+            name: specification.name.trim(),
+            type: specification.type.trim() || 'Building',
+            style: typeof specification.style === 'string' ? specification.style.trim() : 'Other',
+            dimensions: {
+                width: dimensionValues[0],
+                height: dimensionValues[1],
+                length: dimensionValues[2]
+            },
+            complexity: typeof specification.complexity === 'string' ? specification.complexity : 'Medium',
+            materials: Array.isArray(specification.materials)
+                ? specification.materials.filter((item) => typeof item === 'string').map((item) => item.trim()).filter(Boolean)
+                : [],
+            components: Array.isArray(specification.components)
+                ? specification.components.filter((item) => typeof item === 'string').map((item) => item.trim()).filter(Boolean)
+                : [],
+            instructions: typeof specification.instructions === 'string' ? specification.instructions : ''
+        };
+
+        let savedSpecification = await BuildSpecification.findOne({
+            projectId: project._id
+        }).sort({ version: -1 });
+
+        if (savedSpecification) {
+            Object.assign(savedSpecification, specificationData);
+            savedSpecification.status = 'draft';
+            await savedSpecification.save();
+        } else {
+            savedSpecification = await BuildSpecification.create({
+                projectId: project._id,
+                version: 1,
+                ...specificationData
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            specification: savedSpecification
         });
     } catch (error) {
         next(error);
