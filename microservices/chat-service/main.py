@@ -10,6 +10,56 @@ from app.chains.chain import chain
 
 load_dotenv()
 
+def normalize_specification_dimensions(specification: dict) -> dict:
+    """Ensure the specification always contains valid integer dimensions."""
+    dimensions = specification.get("dimensions")
+    if not isinstance(dimensions, dict):
+        dimensions = {}
+
+    normalized = {}
+    for key in ("width", "height", "length"):
+        value = dimensions.get(key, 0)
+
+        # Unknown dimensions are represented by zero.
+        if value is None or value == "":
+            value = 0
+        elif isinstance(value, bool):
+            raise HTTPException(
+                status_code=502,
+                detail=f"The LLM returned an invalid {key} dimension."
+            )
+        elif isinstance(value, str):
+            stripped = value.strip()
+            if not stripped.isdigit():
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"The LLM returned an invalid {key} dimension."
+                )
+            value = int(stripped)
+        elif isinstance(value, float):
+            if not value.is_integer():
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"The LLM returned a non-integer {key} dimension."
+                )
+            value = int(value)
+        elif not isinstance(value, int):
+            raise HTTPException(
+                status_code=502,
+                detail=f"The LLM returned an invalid {key} dimension."
+            )
+
+        if value < 0 or value > 512:
+            raise HTTPException(
+                status_code=502,
+                detail=f"The LLM returned an out-of-range {key} dimension."
+            )
+        normalized[key] = value
+
+    specification["dimensions"] = normalized
+    return specification
+
+
 app = FastAPI(
     title="BTB Chat Service",
     description="Chat microservice for Block the Builder 2.0.",
@@ -154,10 +204,11 @@ async def chat(projectId: str, request: dict = Body(...)):
                     detail="The LLM marked the specification as updated but returned no specification object."
                 )
 
-            print(
-                "LLM SPECIFICATION DIMENSIONS:",
-                repr(specification.get("dimensions"))
-            )
+            # Normalize model output before crossing the service boundary.
+            # Missing/unknown dimensions become 0; invalid decimals and out-of-range
+            # values are rejected rather than silently rounded or clamped.
+            specification = normalize_specification_dimensions(specification)
+            print("NORMALIZED SPECIFICATION DIMENSIONS:", specification["dimensions"])
 
             try:
                 specification_response = await client.post(
