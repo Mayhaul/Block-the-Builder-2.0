@@ -156,13 +156,27 @@ router.post('/specifications', async (req, res, next) => {
         });
     }
 
-    const dimensionValues = ['width', 'height', 'length'].map((key) => Number(dimensions[key]));
-    if (dimensionValues.some((value) => !Number.isInteger(value) || value < 0 || value > 512)) {
+    const dimensionKeys = ['width', 'height', 'length'];
+    const invalidDimensions = Object.fromEntries(
+        dimensionKeys
+            .filter((key) =>
+                !Object.prototype.hasOwnProperty.call(dimensions, key) ||
+                !Number.isInteger(dimensions[key]) ||
+                dimensions[key] < 0 ||
+                dimensions[key] > 512
+            )
+            .map((key) => [key, dimensions[key] ?? 'missing'])
+    );
+
+    if (Object.keys(invalidDimensions).length > 0) {
         return res.status(400).json({
             success: false,
-            message: 'Specification dimensions must be whole numbers between 0 and 512.'
+            message: 'Specification dimensions must be JSON integers between 0 and 512.',
+            invalidDimensions
         });
     }
+
+    const dimensionValues = dimensionKeys.map((key) => dimensions[key]);
 
     if (
         (specification.materials !== undefined && !Array.isArray(specification.materials)) ||
