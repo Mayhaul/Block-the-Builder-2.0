@@ -19,7 +19,7 @@ export default function SpecEditor({ draft, onChange, errors }) {
         <legend className="mb-1.5 text-sm font-medium text-ink">Dimensions (blocks)</legend>
         <div className="grid grid-cols-3 gap-3">
           {[['width', 'Width'], ['length', 'Length'], ['height', 'Height']].map(([k, l]) => (
-            <Field key={k} label={l} type="number" min={1} max={512} value={draft.dimensions[k]} error={errors[k]} onChange={(e) => setDim(k, e.target.value)} />
+            <Field key={k} label={l} type="number" min={1} max={k === 'height' ? 384 : undefined} value={draft.dimensions[k]} error={errors[k]} onChange={(e) => setDim(k, e.target.value)} />
           ))}
         </div>
       </fieldset>
