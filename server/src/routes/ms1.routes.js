@@ -222,6 +222,9 @@ router.post('/specifications', async (req, res, next) => {
             });
         }
 
+        project.updatedAt = new Date();
+        await project.save();
+
         return res.status(200).json({
             success: true,
             specification: savedSpecification
