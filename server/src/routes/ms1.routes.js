@@ -157,10 +157,10 @@ router.post('/specifications', async (req, res, next) => {
     }
 
     const dimensionValues = ['width', 'height', 'length'].map((key) => Number(dimensions[key]));
-    if (dimensionValues.some((value) => !Number.isFinite(value) || value < 0 || value > 512)) {
+    if (dimensionValues.some((value) => !Number.isInteger(value) || value < 0 || value > 512)) {
         return res.status(400).json({
             success: false,
-            message: 'Specification dimensions must be numbers between 0 and 512.'
+            message: 'Specification dimensions must be whole numbers between 0 and 512.'
         });
     }
 
