@@ -12,11 +12,11 @@ planner_llm = ChatGroq(
     model=os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME),
     temperature=0,
     max_tokens=6000,
-    reasoning_format="parsed",
+    reasoning_format="hidden",
 )
 evaluator_llm = ChatGroq(
     model=os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME),
     temperature=0,
     max_tokens=3000,
-    reasoning_format="parsed",
+    reasoning_format="hidden",
 )
