@@ -1,0 +1,76 @@
+# BTB Geometry Service
+
+The Geometry Service (MS2) receives a componentized structure from the Chat Service,
+retrieves relevant Nucleation generators from the JSONL knowledge base, and runs an
+LLM spatial-planning and independent-evaluation loop.
+
+## Run locally
+
+```bash
+cd microservices/geometry-service
+python -m venv .venv
+# activate the environment
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn main:app --reload --port 8002
+```
+
+Set `GROQ_API_KEY`. The first spatial-plan request initializes the persistent Chroma
+collection and embeds the records in `app/tools/nucleation_primitives_vector_kb.jsonl`.
+The local vector database is stored in `vector_db/` by default and is ignored by Git.
+
+## Internal API
+
+`POST /ms2/spatial-plan`
+
+Optional internal authentication: if `INTERNAL_SERVICE_KEY` is configured, send it
+as the `X-Internal-Service-Key` header.
+
+Example request:
+
+```json
+{
+  "project_id": "project-id",
+  "structure_name": "Castle",
+  "design_context": "A compact medieval castle with a central keep and four corner towers.",
+  "coordinate_system": "Minecraft XYZ coordinates; Y is vertical.",
+  "global_constraints": ["Keep the complete structure within  forty blocks wide."],
+  "components": [
+    {
+      "component_id": "keep",
+      "component_name": "central keep",
+      "description": "Main rectangular stone tower, tallest part of the castle.",
+      "geometry": "Solid rectangular tower with a flat roof.",
+      "dimensions": {"width": 12, "height": 24, "depth": 12},
+      "dependencies": ["foundation"]
+    },
+    {
+      "component_id": "foundation",
+      "component_name": "keep foundation",
+      "description": "Wide stone base supporting the central keep.",
+      "geometry": "Low rectangular cuboid.",
+      "dimensions": {"width": 16, "height": 3, "depth": 16}
+    }
+  ],
+  "max_iterations": 4
+}
+```
+
+The request requires at least one component. Every component needs a stable
+`component_id` and `component_name`. Additional component properties are preserved
+and passed to the planner.
+
+## Response behaviour
+
+- `status: approved` and `converged: true`: evaluator accepted the plan.
+- `status: needs_revision` and `converged: false`: iteration budget was exhausted.
+  The latest plan and evaluator feedback are returned; the caller must not treat it
+  as approved or start schematic generation.
+
+The planner and evaluator are separate ChatGroq model instances. Their model IDs can
+be configured independently with `GEOMETRY_PLANNER_MODEL` and
+`GEOMETRY_EVALUATOR_MODEL`. The evaluator's actionable feedback is passed back to
+the planner on each retry. The loop is capped to avoid unbounded token use.
+
+This service only produces spatial plans and grounded primitive selections. It does
+not yet execute Nucleation geometry or export a schematic.
