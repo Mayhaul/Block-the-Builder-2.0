@@ -9,7 +9,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/ms2", tags=["Geometry planning"])
 
 
-@router.post("/spatial-plan", response_model=SpatialPlanningResponse)
+@router.post("/plan", response_model=SpatialPlanningResponse)
+@router.post("/spatial-plan", response_model=SpatialPlanningResponse, include_in_schema=False)
 async def create_spatial_plan(
     request: SpatialPlanningRequest,
     x_internal_service_key: str | None = Header(default=None),
