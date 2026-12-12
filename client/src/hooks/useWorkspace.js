@@ -12,6 +12,7 @@ export default function useWorkspace(projectId) {
   const [activeTitle, setActiveTitle] = useState('');
   const [messages, setMessages] = useState([]);
   const [spec, setSpec] = useState(null);
+  const [specSynced, setSpecSynced] = useState(true);
   const [initialJob, setInitialJob] = useState(null);
   const [conv, setConv] = useState({ loading: false, error: '' });
   const [sending, setSending] = useState(false);
@@ -39,7 +40,7 @@ export default function useWorkspace(projectId) {
 
   const resetActive = () => {
     loadSeq.current++;
-    setActiveId(null); setActiveTitle(''); setMessages([]); setSpec(null); setInitialJob(null);
+    setActiveId(null); setActiveTitle(''); setMessages([]); setSpec(null); setSpecSynced(true); setInitialJob(null);
     setConv({ loading: false, error: '' }); setChatError('');
   };
 
@@ -51,7 +52,7 @@ export default function useWorkspace(projectId) {
       const res = await chatService.getProjectChat(id);
       if (seq !== loadSeq.current) return;
       setActiveId(res.conversation.id); setActiveTitle(res.conversation.title);
-      setMessages(res.messages); setSpec(res.specification); setInitialJob(res.job);
+      setMessages(res.messages); setSpec(res.specification); setSpecSynced(true); setInitialJob(res.job);
       setConv({ loading: false, error: '' });
     } catch (err) {
       if (seq !== loadSeq.current) return;
@@ -111,6 +112,7 @@ export default function useWorkspace(projectId) {
           }
           if (assistantAfterUser) {
             setSpec(res.specification);
+            setSpecSynced(true);
             setActiveId(res.conversation.id);
             setActiveTitle(res.conversation.title);
             upsertProject(res.conversation);
@@ -148,7 +150,7 @@ export default function useWorkspace(projectId) {
       }
       setActiveTitle(res.conversation.title);
       setMessages((m) => [...m.map((message) => message.id === tempId ? res.userMessage : message).filter(Boolean), res.assistantMessage].filter(Boolean));
-      if (res.specification) setSpec(res.specification);
+      if (res.specification) { setSpec(res.specification); setSpecSynced(true); }
       upsertProject(res.conversation);
     } catch (err) {
       if (err.response) {
@@ -191,7 +193,10 @@ export default function useWorkspace(projectId) {
   // Throws on failure so the spec panel can show a sync error while keeping the local edit.
   const saveSpec = async (next) => {
     setSpec(next);
-    if (activeId) await chatService.saveSpecification({ projectId: activeId, specification: next });
+    setSpecSynced(false);
+    if (!activeId) throw new Error('Create or open a project before saving its specification.');
+    await chatService.saveSpecification({ projectId: activeId, specification: next });
+    setSpecSynced(true);
   };
 
   const removeProject = async (id) => {
@@ -201,7 +206,7 @@ export default function useWorkspace(projectId) {
   };
 
   return {
-    conversations, list, loadList, activeId, activeTitle, messages, spec, initialJob, conv,
+    conversations, list, loadList, activeId, activeTitle, messages, spec, specSynced, initialJob, conv,
     reloadConversation: () => projectId && projectId !== 'new' && loadProject(projectId),
     sending, chatError, dismissChatError: () => setChatError(''),
     send, retry, regenerate, saveSpec, removeConversation: removeProject,
