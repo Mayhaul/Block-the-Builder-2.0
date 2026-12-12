@@ -60,7 +60,7 @@ class EvaluationResult(BaseModel):
     approved: bool
     score: float = Field(ge=0, le=10)
     issues: list[str] = Field(default_factory=list)
-    feedback: str
+    feedback: str = ""
     component_ids_with_issues: list[str] = Field(default_factory=list)
 
 
