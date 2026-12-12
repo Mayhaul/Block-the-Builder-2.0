@@ -25,7 +25,7 @@ class SpatialPlanRequest(BaseModel):
     coordinate_system: str = "Minecraft coordinates: X east-west, Y vertical, Z north-south."
     components: list[ComponentInput] = Field(min_length=1)
     global_constraints: list[str] = Field(default_factory=list)
-    max_iterations: int = Field(default=1, ge=1, le=5)
+    max_iterations: int = Field(default=2, ge=1, le=5)
     retrieval_k: int = Field(default=1, ge=1, le=5)
 
 
