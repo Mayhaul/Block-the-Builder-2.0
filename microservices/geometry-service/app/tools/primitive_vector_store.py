@@ -67,13 +67,15 @@ def get_collection():
 
 def retrieve_primitives(component: dict, k: int = 5):
     query = (
-        f"Component: {component.get('name', '')}. "
+        f"Component: {component.get('component_name', component.get('name', ''))}. "
+        f"Aliases: {', '.join(component.get('aliases', []))}. "
+        f"Geometry: {component.get('geometry', '')}. "
         f"Description: {component.get('description', '')}. "
         f"Dimensions: {json.dumps(component.get('dimensions', {}))}. "
         f"Anchors: {json.dumps(component.get('anchors', {}))}. "
         f"Constraints: {json.dumps(component.get('constraints', []))}. "
-        "Find Nucleation primitives, signatures, required parameters, composition "
-        "operations and placement guidance."
+        "Find Nucleation primitives, exact API signatures, required parameters, "
+        "composition operations and placement guidance for this component."
     )
     collection = get_collection()
     result = collection.query(
