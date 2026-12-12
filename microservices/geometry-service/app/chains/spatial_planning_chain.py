@@ -70,6 +70,14 @@ def _plan_integrity_issues(
             for item in retrieved.get(component.component_id, [])
             if item.get("record_type") == "generator"
         }
+        if not allowed:
+            issues.append(
+                f"No generator primitives were retrieved for component {component.component_id}."
+            )
+        if not component.selected_primitives:
+            issues.append(
+                f"Component {component.component_id} has no selected Nucleation primitive."
+            )
         for primitive in component.selected_primitives:
             if primitive.primitive_id not in allowed:
                 issues.append(
