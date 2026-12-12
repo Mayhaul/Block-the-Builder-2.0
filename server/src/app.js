@@ -69,7 +69,13 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
-    console.error(error);
+    console.error('GLOBAL ERROR:', {
+    message: error.message,
+    code: error.code,
+    status: error.response?.status,
+    responseData: error.response?.data,
+    stack: error.stack
+});
     if (res.headersSent) return next(error);
 
     const status = Number(error.status || error.statusCode) || 500;

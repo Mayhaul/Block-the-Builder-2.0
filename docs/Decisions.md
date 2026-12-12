@@ -113,14 +113,14 @@ Descision 3:
                     | POST /api/chat/messages
                     | { projectId, content }
                     v
-                EXPRESS
+                 EXPRESS
                     |
                     | Save user message
                     |
                     | POST /ms1/chat/{projectId}
                     | { projectId, content }
                     v
-                FASTAPI
+                 FASTAPI
                     |
                     | 1. Fetch conversation messages
                     |    from Express internal endpoint
@@ -134,17 +134,17 @@ Descision 3:
                     | POST /internal/ms1/messages
                     | { projectId, llmResponse }
                     v
-                EXPRESS
+                 EXPRESS
                     |
                     | 5. Extract assistant message body
                     | 6. Save assistant Message in MongoDB
                     | 7. Return persisted message
                     v
-                FASTAPI
+                 FASTAPI
                     |
                     | Return LLMResponse + saved Message
                     v
-                EXPRESS
+                 EXPRESS
                     |
                     | Return combined response
                     v
@@ -156,3 +156,6 @@ Descision 3:
         Descision 11: 
             - Switched from gemini to groq to avoid latency.
             - gemini flash took 2.5 mins to respond while groq takes 5-6 seconds at max.    
+
+        Descision 12:
+            - When we say that we will ground the chatbots designs acc to the tools we have.. what i propose is that we store the tool name and information about that tool in a vector store so each time a user enters a prompt it can ask the retriever to get the relevent tools therefore the input tokens will be managed efficiently.    
