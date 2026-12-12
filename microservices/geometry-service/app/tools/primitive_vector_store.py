@@ -45,7 +45,6 @@ def get_collection():
         embedding_function=DefaultEmbeddingFunction(),
         metadata={"hnsw:space": "cosine"},
     )
-    # Upsert makes startup repeatable and refreshes changed source records.
     collection.upsert(
         ids=[record["id"] for record in records],
         documents=[
@@ -65,7 +64,7 @@ def get_collection():
     return collection
 
 
-def retrieve_primitives(component: dict, k: int = 5):
+def retrieve_primitives(component: dict, k: int = 2):
     query = (
         f"Component: {component.get('component_name', component.get('name', ''))}. "
         f"Aliases: {', '.join(component.get('aliases', []))}. "
@@ -74,13 +73,14 @@ def retrieve_primitives(component: dict, k: int = 5):
         f"Dimensions: {json.dumps(component.get('dimensions', {}))}. "
         f"Anchors: {json.dumps(component.get('anchors', {}))}. "
         f"Constraints: {json.dumps(component.get('constraints', []))}. "
-        "Find Nucleation primitives, exact API signatures, required parameters, "
-        "composition operations and placement guidance for this component."
+        "Find Nucleation generator primitives, exact API signatures, required parameters "
+        "and composition guidance for this component."
     )
     collection = get_collection()
     result = collection.query(
         query_texts=[query],
-        n_results=min(max(1, k), collection.count()),
+        n_results=min(max(1, k), collection.count(where={"record_type": "generator"})),
+        where={"record_type": "generator"},
         include=["documents", "metadatas", "distances"],
     )
     return [{
