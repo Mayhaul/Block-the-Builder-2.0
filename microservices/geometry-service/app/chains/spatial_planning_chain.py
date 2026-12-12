@@ -58,7 +58,7 @@ def _plan_integrity_issues(
         issues.append(f"Plan contains duplicate component IDs: {sorted(duplicates)}.")
 
     for placement in plan.placements:
-        allowed = {item["id"] for item in retrieved.get(placement.component_id, [])}
+        allowed = {item["id"] for item in retrieved.get(placement.component_id, []) if item.get("record_type") == "generator"}
         for primitive in placement.retrieved_primitives:
             if primitive.primitive_id not in allowed:
                 issues.append(
