@@ -11,12 +11,12 @@ if not os.getenv("GROQ_API_KEY"):
 planner_llm = ChatGroq(
     model=os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME),
     temperature=0,
-    max_tokens=6000,
+    max_tokens=1800,
     model_kwargs={"include_reasoning": False},
 )
 evaluator_llm = ChatGroq(
     model=os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME),
     temperature=0,
-    max_tokens=3000,
+    max_tokens=700,
     model_kwargs={"include_reasoning": False},
 )
