@@ -1,12 +1,12 @@
-# API framework and validation
+# API and validation
 fastapi
 uvicorn[standard]
-pydantic
+pydantic>=2
 python-dotenv
 
-# LLMs and structured outputs
+# LangChain and Groq structured outputs
 langchain-core
 langchain-groq
 
-# Persistent vector database and local embeddings
+# Persistent vector database and local default embedding function
 chromadb
