@@ -11,5 +11,5 @@ model = ChatGroq(
     model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
     temperature=0,
     max_tokens=2048,
-    reasoning_format="parsed",
+    model_kwargs={"include_reasoning": False},
 )
