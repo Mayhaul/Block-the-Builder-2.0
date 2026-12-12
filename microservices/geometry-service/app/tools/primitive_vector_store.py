@@ -79,7 +79,7 @@ def retrieve_primitives(component: dict, k: int = 2):
     collection = get_collection()
     result = collection.query(
         query_texts=[query],
-        n_results=min(max(1, k), collection.count(where={"record_type": "generator"})),
+        n_results=min(max(1, k), collection.count()),
         where={"record_type": "generator"},
         include=["documents", "metadatas", "distances"],
     )
