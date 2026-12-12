@@ -1,6 +1,7 @@
 import api from './api';
 import { ENDPOINTS } from '../config/endpoints';
 import { normalizeSpec } from '../utils/spec';
+import { normalizeJob } from './generationService';
 
 const normMessage = (m) => m ? ({
   id: m.id || m._id,
@@ -38,7 +39,7 @@ export const chatService = {
       conversation: normProject(project),
       messages: (data.messages || []).map(normMessage),
       specification: normalizeSpec(data.specification),
-      job: data.job || null,
+      job: data.job ? normalizeJob(data.job) : null,
     };
   },
 
