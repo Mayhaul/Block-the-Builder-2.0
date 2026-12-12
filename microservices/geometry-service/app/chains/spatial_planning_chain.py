@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -73,7 +74,7 @@ def _plan_integrity_issues(
 
 async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanningResponse:
     components = [_component_payload(component) for component in request.components]
-    retrieved = _retrieve_for_components(request.components)
+    retrieved = await asyncio.to_thread(_retrieve_for_components, request.components)
 
     planning_context = {
         "project_id": request.project_id,
