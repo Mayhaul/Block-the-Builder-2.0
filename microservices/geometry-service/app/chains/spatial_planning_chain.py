@@ -20,11 +20,10 @@ from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-# GPT-OSS models on Groq support native JSON-schema structured outputs. Avoid the
-# synthetic tool-calling path, which can fail with output_parse_failed on reasoning models.
+# GPT-OSS models on Groq support native JSON-schema structured outputs.
 planner = planner_llm.with_structured_output(SpatialPlan, method="json_schema", strict=False)
 evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_schema", strict=False)
-DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "4"))
+DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "3"))
 
 
 def _component_payload(component: ComponentInput) -> dict[str, Any]:
@@ -32,7 +31,7 @@ def _component_payload(component: ComponentInput) -> dict[str, Any]:
 
 
 def _retrieve_for_components(payload: dict[str, Any]) -> dict[str, list[dict]]:
-    """Retrieve once per component, then reuse the grounded candidates for every retry."""
+    """Retrieve once per component and reuse compact candidates across retries."""
     components: list[ComponentInput] = payload["components"]
     retrieval_k: int = payload["retrieval_k"]
     results: dict[str, list[dict]] = {}
@@ -89,6 +88,27 @@ def _plan_integrity_issues(
     return issues
 
 
+def _evaluator_requirements(
+    request: SpatialPlanRequest,
+    retrieved: dict[str, list[dict]],
+) -> dict[str, Any]:
+    """Give the evaluator grounding IDs, not full primitive documentation."""
+    return {
+        "structure_description": request.structure_description,
+        "coordinate_system": request.coordinate_system,
+        "global_constraints": request.global_constraints,
+        "components": [
+            {
+                **component.model_dump(),
+                "available_primitive_ids": [
+                    item["id"] for item in retrieved.get(component.component_id, [])
+                ],
+            }
+            for component in request.components
+        ],
+    }
+
+
 async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanResponse:
     components_payload = [_component_payload(component) for component in request.components]
     retrieved = await retrieval_runnable.ainvoke({
@@ -106,8 +126,9 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         "components": components_payload,
         "retrieved_nucleation_primitives_by_component": retrieved,
     }
+    evaluator_context = _evaluator_requirements(request, retrieved)
 
-    max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 8))
+    max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 5))
     previous_plan: SpatialPlan | None = None
     feedback: list[str] = []
     evaluation: EvaluationResult | None = None
@@ -127,7 +148,7 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
 
         integrity_issues = _plan_integrity_issues(plan, request.components, retrieved)
         evaluation_payload = {
-            "original_requirements": planning_context,
+            "original_requirements": evaluator_context,
             "candidate_plan": plan.model_dump(),
             "deterministic_integrity_issues": integrity_issues,
             "iteration": iteration,
@@ -159,7 +180,6 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
                     item["id"]
                     for items in retrieved.values()
                     for item in items
-                    if item.get("record_type") == "generator"
                 }),
             )
 
@@ -179,6 +199,5 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
             item["id"]
             for items in retrieved.values()
             for item in items
-            if item.get("record_type") == "generator"
         }),
     )
