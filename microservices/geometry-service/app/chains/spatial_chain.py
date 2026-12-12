@@ -10,7 +10,11 @@ evaluator = evaluator_llm.with_structured_output(EvaluationResult)
 
 planner_prompt = ChatPromptTemplate.from_messages([
     ("system", SPATIAL_PLANNER_SYSTEM_PROMPT),
-    ("human", """STRUCTURE: {structure_description}
+    ("human", """PROJECT: {project_id}
+STRUCTURE NAME: {structure_name}
+STRUCTURE DESCRIPTION: {structure_description}
+DESIGN CONTEXT: {design_context}
+COORDINATE SYSTEM: {coordinate_system}
 COMPONENTS: {components}
 GLOBAL CONSTRAINTS: {global_constraints}
 RETRIEVED PRIMITIVE RECORDS: {primitive_context}
@@ -21,12 +25,15 @@ Return the complete spatial plan."""),
 evaluator_prompt = ChatPromptTemplate.from_messages([
     ("system", SPATIAL_EVALUATOR_SYSTEM_PROMPT),
     ("human", """STRUCTURE: {structure_description}
+DESIGN CONTEXT: {design_context}
+COORDINATE SYSTEM: {coordinate_system}
 COMPONENTS: {components}
 GLOBAL CONSTRAINTS: {global_constraints}
 RETRIEVED PRIMITIVE RECORDS: {primitive_context}
 PROPOSED PLAN: {plan}
 Return your independent evaluation."""),
 ])
+
 
 def _retrieve_for_components(components, k):
     context, ids = {}, set()
@@ -35,6 +42,7 @@ def _retrieve_for_components(components, k):
         context[component["component_id"]] = records
         ids.update(record["id"] for record in records)
     return context, sorted(ids)
+
 
 async def run_spatial_planning(request):
     components = [item.model_dump() for item in request.components]
@@ -45,19 +53,23 @@ async def run_spatial_planning(request):
     plan = evaluation = None
 
     for iteration in range(1, request.max_iterations + 1):
-        plan = await (planner_prompt | planner).ainvoke({
+        shared_context = {
             "structure_description": request.structure_description,
+            "design_context": request.design_context or "",
+            "coordinate_system": request.coordinate_system,
             "components": components,
             "global_constraints": request.global_constraints,
             "primitive_context": primitive_context,
+        }
+        plan = await (planner_prompt | planner).ainvoke({
+            **shared_context,
+            "project_id": request.project_id or "",
+            "structure_name": request.structure_name or "",
             "previous_plan": previous_plan,
             "feedback": feedback,
         })
         evaluation = await (evaluator_prompt | evaluator).ainvoke({
-            "structure_description": request.structure_description,
-            "components": components,
-            "global_constraints": request.global_constraints,
-            "primitive_context": primitive_context,
+            **shared_context,
             "plan": plan.model_dump(),
         })
         if evaluation.approved:
@@ -69,8 +81,8 @@ async def run_spatial_planning(request):
         previous_plan = plan.model_dump_json()
         feedback = evaluation.model_dump_json()
 
-    # Bounded loop prevents runaway token/cost usage. Caller can retry with
-    # a higher max_iterations or revised constraints when the evaluator rejects.
+    # Bound the loop to avoid unbounded model calls. Never report convergence
+    # unless the independent evaluator explicitly approves the plan.
     return {
         "success": True, "approved": False, "iterations": request.max_iterations,
         "plan": plan.model_dump(), "evaluation": evaluation.model_dump(),
