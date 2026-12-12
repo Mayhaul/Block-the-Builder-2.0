@@ -17,9 +17,14 @@ async def create_spatial_plan(request: SpatialPlanRequest):
     """
     try:
         return await run_spatial_planning(request)
-    except (ValueError, FileNotFoundError) as error:
-        logger.exception("Geometry planning knowledge-base failure")
-        raise HTTPException(status_code=500, detail="Geometry knowledge base is unavailable.") from error
+    except FileNotFoundError as error:
+        logger.exception("Geometry primitive knowledge base is unavailable")
+        raise HTTPException(status_code=500, detail="Geometry primitive knowledge base is unavailable.") from error
     except Exception as error:
+        # Pydantic ValidationError and LangChain OutputParserException are ValueErrors;
+        # they indicate an upstream model/schema failure, not a missing knowledge base.
         logger.exception("Spatial planning failed")
-        raise HTTPException(status_code=502, detail="Spatial planning could not be completed.") from error
+        raise HTTPException(
+            status_code=502,
+            detail=f"Spatial planning failed: {type(error).__name__}: {error}",
+        ) from error
