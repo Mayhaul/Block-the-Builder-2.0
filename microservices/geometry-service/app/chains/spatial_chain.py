@@ -81,10 +81,10 @@ async def run_spatial_planning(request):
         previous_plan = plan.model_dump_json()
         feedback = evaluation.model_dump_json()
 
-    # Bound the loop to avoid unbounded model calls. Never report convergence
-    # unless the independent evaluator explicitly approves the plan.
+    # Bounded loop avoids runaway model calls. A rejected plan is not reported
+    # as successful/converged; caller can retry with revised constraints.
     return {
-        "success": True, "approved": False, "iterations": request.max_iterations,
+        "success": False, "approved": False, "iterations": request.max_iterations,
         "plan": plan.model_dump(), "evaluation": evaluation.model_dump(),
         "retrieved_primitive_ids": retrieved_ids,
     }
