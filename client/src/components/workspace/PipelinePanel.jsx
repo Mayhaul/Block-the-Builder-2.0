@@ -105,6 +105,19 @@ export default function PipelinePanel({ chat, job, starting, startError, pollErr
       <div className="min-h-0 flex-1 overflow-y-auto p-4 scroll-slim">
         <ol aria-label="Pipeline stages">{stages.map((s, i) => <StageRow key={s.key} stage={s} last={i === stages.length - 1} />)}</ol>
 
+        {job?.status === 'awaiting_generation' && (
+          <div className="mt-4 border-2 border-gold/60 bg-gold/10 p-3">
+            <h3 className="text-sm font-semibold text-gold">Spatial plan approved</h3>
+            <p className="mt-1 text-xs text-ink">
+              MS2 placed the components and selected {job.spatialPlan?.components?.reduce((sum, component) => sum + (component.selected_primitives?.length || component.selectedPrimitives?.length || 0), 0) || 0} Nucleation primitives.
+              The schematic-generation and upload stages are not connected yet.
+            </p>
+            {job.spatialPlan?.layout_rationale && (
+              <p className="mt-2 text-xs text-mute">{job.spatialPlan.layout_rationale}</p>
+            )}
+          </div>
+        )}
+
         <div className="mt-4 space-y-2">
           {starting && <p className="text-xs text-gold">Sending your approved specification to the server…</p>}
           <InlineError message={startError} onRetry={spec ? onRetry : undefined} retryLabel="Try again" />
