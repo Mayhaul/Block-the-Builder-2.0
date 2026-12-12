@@ -8,15 +8,23 @@ MODEL_NAME = os.getenv("GEOMETRY_GROQ_MODEL", os.getenv("GROQ_MODEL", "openai/gp
 if not os.getenv("GROQ_API_KEY"):
     raise RuntimeError("GROQ_API_KEY is required by geometry-service.")
 
-planner_llm = ChatGroq(
-    model=os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME),
-    temperature=0,
-    max_tokens=1800,
-    model_kwargs={"include_reasoning": False},
-)
-evaluator_llm = ChatGroq(
-    model=os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME),
-    temperature=0,
-    max_tokens=700,
-    model_kwargs={"include_reasoning": False},
-)
+# Explicit per-call budgets keep model requests bounded inside the geometry loop.
+GROQ_TIMEOUT_SECONDS = float(os.getenv("GEOMETRY_GROQ_TIMEOUT_SECONDS", "45"))
+GROQ_MAX_RETRIES = int(os.getenv("GEOMETRY_GROQ_MAX_RETRIES", "1"))
+REASONING_EFFORT = os.getenv("GEOMETRY_REASONING_EFFORT", "low")
+
+def _chat_model(model: str, max_tokens: int) -> ChatGroq:
+    return ChatGroq(
+        model=model,
+        temperature=0,
+        max_tokens=max_tokens,
+        timeout=GROQ_TIMEOUT_SECONDS,
+        max_retries=GROQ_MAX_RETRIES,
+        model_kwargs={
+            "include_reasoning": False,
+            "reasoning_effort": REASONING_EFFORT,
+        },
+    )
+
+planner_llm = _chat_model(os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME), 1800)
+evaluator_llm = _chat_model(os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME), 700)
