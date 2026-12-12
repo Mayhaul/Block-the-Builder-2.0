@@ -18,5 +18,5 @@ evaluator_llm = ChatGroq(
     model=os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME),
     temperature=0,
     max_tokens=3000,
-    reasoning_format="hidden",
+    model_kwargs={"include_reasoning": False},
 )
