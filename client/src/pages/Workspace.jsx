@@ -69,7 +69,7 @@ export default function Workspace() {
         <div className={show('chat')}><ChatPanel ws={ws} focusSignal={focusSignal} /></div>
         <div className={show('spec')}>
           <SpecPanel spec={ws.spec} onSave={ws.saveSpec} onGenerate={generate} running={gen.running}
-            jobCompleted={gen.job?.status === 'completed'} hasConversation={!!ws.activeId} />
+            jobCompleted={gen.job?.status === 'completed'} hasConversation={!!ws.activeId} specSynced={ws.specSynced} />
         </div>
         <div className={show('pipeline')}>
           <PipelinePanel chat={chat} job={gen.job} starting={gen.starting} startError={gen.startError} pollError={gen.pollError}
