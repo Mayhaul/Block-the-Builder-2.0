@@ -22,7 +22,7 @@ const generationJobSchema = new mongoose.Schema(
         workflowId: { type: String, required: true, unique: true },
         status: {
             type: String,
-            enum: ["queued", "processing", "completed", "failed", "cancelled"],
+            enum: ["queued", "processing", "awaiting_generation", "completed", "failed", "cancelled"],
             default: "queued"
         },
         currentStage: {
@@ -36,7 +36,7 @@ const generationJobSchema = new mongoose.Schema(
             generation: { type: stageSchema, default: () => ({}) },
             upload: { type: stageSchema, default: () => ({}) }
         },
-        // MS2's output is a spatial plan, not a generated .schem artifact.
+        // MS2 returns a spatial plan. This is not a generated .schem artifact.
         spatialPlan: { type: mongoose.Schema.Types.Mixed, default: null },
         evaluation: { type: mongoose.Schema.Types.Mixed, default: null },
         retrievedPrimitiveIds: { type: [String], default: [] },
