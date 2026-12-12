@@ -43,7 +43,7 @@ class PlannedComponent(BaseModel):
     local_origin: list[float]
     world_origin: list[float]
     rotation_degrees: list[float] = Field(default_factory=lambda: [0, 0, 0])
-    bounding_box: dict[str, list[float]]
+    bounding_box: dict[str, float]
     attachment_points: dict[str, list[float]] = Field(default_factory=dict)
     selected_primitives: list[PrimitiveSelection]
     placement_rationale: str
@@ -52,7 +52,7 @@ class PlannedComponent(BaseModel):
 class SpatialPlan(BaseModel):
     coordinate_system: str = "Minecraft coordinates: X east-west, Y vertical, Z north-south."
     components: list[PlannedComponent]
-    overall_bounds: dict[str, list[float]]
+    overall_bounds: dict[str, float]
     layout_rationale: str
 
 
