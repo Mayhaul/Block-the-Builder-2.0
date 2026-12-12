@@ -2,13 +2,18 @@ import json
 import os
 from pathlib import Path
 from functools import lru_cache
+
 import chromadb
 from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 KB_PATH = BASE_DIR / "app" / "tools" / "nucleation_primitives_vector_kb.jsonl"
-DB_PATH = Path(os.getenv("GEOMETRY_VECTOR_DB_PATH", str(BASE_DIR / "vector_db")))
-COLLECTION_NAME = "nucleation_primitives_v1"
+DB_PATH = Path(os.getenv(
+    "GEOMETRY_VECTOR_DB_PATH",
+    os.getenv("GEOMETRY_VECTORSTORE_DIR", str(BASE_DIR / "data" / "chroma")),
+))
+COLLECTION_NAME = os.getenv("GEOMETRY_VECTORSTORE_COLLECTION", "nucleation-primitives")
+
 
 def _load_records():
     if not KB_PATH.exists():
@@ -25,32 +30,40 @@ def _load_records():
             if not record.get("id") or not record.get("text"):
                 raise ValueError(f"Record at line {line_number} requires id and text")
             records.append(record)
+    if not records:
+        raise ValueError("Nucleation primitive JSONL contains no records.")
     return records
+
 
 @lru_cache(maxsize=1)
 def get_collection():
     records = _load_records()
+    DB_PATH.mkdir(parents=True, exist_ok=True)
     client = chromadb.PersistentClient(path=str(DB_PATH))
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
         embedding_function=DefaultEmbeddingFunction(),
         metadata={"hnsw:space": "cosine"},
     )
+    # Upsert makes startup repeatable and refreshes changed source records.
     collection.upsert(
-        ids=[r["id"] for r in records],
+        ids=[record["id"] for record in records],
         documents=[
-            f"{r.get('title', '')}\\nType: {r.get('record_type', '')}\\n"
-            f"Category: {r.get('category') or ''}\\n"
-            f"Tags: {', '.join(r.get('search_tags') or [])}\\n{r['text']}"
-            for r in records
+            f"{record.get('title', '')}\n"
+            f"Type: {record.get('record_type', '')}\n"
+            f"Category: {record.get('category') or ''}\n"
+            f"Tags: {', '.join(record.get('search_tags') or [])}\n"
+            f"{record['text']}"
+            for record in records
         ],
         metadatas=[{
-            "record_type": str(r.get("record_type") or ""),
-            "title": str(r.get("title") or ""),
-            "category": str(r.get("category") or ""),
-        } for r in records],
+            "record_type": str(record.get("record_type") or ""),
+            "title": str(record.get("title") or ""),
+            "category": str(record.get("category") or ""),
+        } for record in records],
     )
     return collection
+
 
 def retrieve_primitives(component: dict, k: int = 5):
     query = (
@@ -64,12 +77,13 @@ def retrieve_primitives(component: dict, k: int = 5):
     )
     collection = get_collection()
     result = collection.query(
-        query_texts=[query], n_results=min(k, collection.count()),
+        query_texts=[query],
+        n_results=min(max(1, k), collection.count()),
         include=["documents", "metadatas", "distances"],
     )
     return [{
         "id": record_id,
-        "document": result["documents"][0][i],
-        "metadata": result["metadatas"][0][i],
-        "distance": result["distances"][0][i],
-    } for i, record_id in enumerate(result["ids"][0])]
+        "document": result["documents"][0][index],
+        "metadata": result["metadatas"][0][index],
+        "distance": result["distances"][0][index],
+    } for index, record_id in enumerate(result["ids"][0])]
