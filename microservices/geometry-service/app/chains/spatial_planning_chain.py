@@ -3,8 +3,10 @@ import logging
 import os
 from typing import Any
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
+from pydantic import ValidationError
 
 from app.models.llms import planner_llm, evaluator_llm
 from app.models.schemas import (
@@ -20,9 +22,9 @@ from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-# GPT-OSS models on Groq support native JSON-schema structured outputs.
-planner = planner_llm.with_structured_output(SpatialPlan, method="json_mode")
-evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_mode")
+# Use Groq tool/function calling for schema-constrained Pydantic output.
+planner = planner_llm.with_structured_output(SpatialPlan, method="function_calling")
+evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="function_calling")
 DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "1"))
 
 
@@ -109,8 +111,36 @@ def _evaluator_requirements(
     }
 
 
+def _complete_plan(plan: SpatialPlan, request: SpatialPlanRequest) -> SpatialPlan:
+    """Fill safe presentation defaults and derive aggregate bounds from component boxes."""
+    names = {component.component_id: component.component_name for component in request.components}
+    completed_components = [
+        component.model_copy(update={
+            "name": component.name.strip() or names.get(component.component_id, component.component_id),
+        })
+        for component in plan.components
+    ]
+    boxes = [component.bounding_box for component in completed_components]
+    overall_bounds = {
+        "min_x": min(box["min_x"] for box in boxes),
+        "max_x": max(box["max_x"] for box in boxes),
+        "min_y": min(box["min_y"] for box in boxes),
+        "max_y": max(box["max_y"] for box in boxes),
+        "min_z": min(box["min_z"] for box in boxes),
+        "max_z": max(box["max_z"] for box in boxes),
+    }
+    return plan.model_copy(update={
+        "components": completed_components,
+        "overall_bounds": overall_bounds,
+    })
+
+
+def _schema_error(error: Exception) -> str:
+    message = str(error).strip().replace("\n", " ")
+    return f"{type(error).__name__}: {message[:1600]}"
+
+
 async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanResponse:
-    components_payload = [_component_payload(component) for component in request.components]
     retrieved = await retrieval_runnable.ainvoke({
         "components": request.components,
         "retrieval_k": request.retrieval_k,
@@ -123,15 +153,15 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         "design_context": (request.design_context[:500] if isinstance(request.design_context, str) else None),
         "coordinate_system": request.coordinate_system,
         "global_constraints": request.global_constraints,
-        "components": components_payload,
+        "components": [_component_payload(component) for component in request.components],
         "retrieved_nucleation_primitives_by_component": retrieved,
     }
     evaluator_context = _evaluator_requirements(request, retrieved)
-
     max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 2))
     previous_plan: SpatialPlan | None = None
     feedback: list[str] = []
     evaluation: EvaluationResult | None = None
+    last_planner_error: str | None = None
 
     for iteration in range(1, max_iterations + 1):
         planner_payload = {
@@ -141,10 +171,26 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
             "iteration": iteration,
             "max_iterations": max_iterations,
         }
-        plan = await planner.ainvoke([
-            SystemMessage(content=SPATIAL_PLANNER_SYSTEM_PROMPT),
-            HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
-        ])
+        try:
+            plan = await planner.ainvoke([
+                SystemMessage(content=SPATIAL_PLANNER_SYSTEM_PROMPT),
+                HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
+            ])
+            plan = _complete_plan(plan, request)
+            last_planner_error = None
+        except (OutputParserException, ValidationError, ValueError, TypeError) as error:
+            last_planner_error = _schema_error(error)
+            logger.warning(
+                "Planner returned invalid SpatialPlan | project_id=%s | iteration=%s/%s | error=%s",
+                request.project_id, iteration, max_iterations, last_planner_error,
+            )
+            feedback = [
+                "Your previous response did not match the required SpatialPlan schema.",
+                last_planner_error,
+                "Return only the exact output skeleton from the system instructions. "
+                "Do not copy input component objects. Primitive parameters must be JSON objects.",
+            ]
+            continue
 
         integrity_issues = _plan_integrity_issues(plan, request.components, retrieved)
         evaluation_payload = {
@@ -153,10 +199,27 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
             "deterministic_integrity_issues": integrity_issues,
             "iteration": iteration,
         }
-        evaluation = await evaluator.ainvoke([
-            SystemMessage(content=SPATIAL_EVALUATOR_SYSTEM_PROMPT),
-            HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
-        ])
+        try:
+            evaluation = await evaluator.ainvoke([
+                SystemMessage(content=SPATIAL_EVALUATOR_SYSTEM_PROMPT),
+                HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
+            ])
+        except (OutputParserException, ValidationError, ValueError, TypeError) as error:
+            evaluation_error = _schema_error(error)
+            logger.warning(
+                "Evaluator returned invalid EvaluationResult | project_id=%s | iteration=%s/%s | error=%s",
+                request.project_id, iteration, max_iterations, evaluation_error,
+            )
+            evaluation = EvaluationResult(
+                approved=False,
+                score=0,
+                issues=[f"Evaluator schema failure: {evaluation_error}"],
+                feedback="Evaluator output was invalid. Re-evaluate the supplied candidate plan "
+                         "using the required EvaluationResult schema.",
+            )
+            previous_plan = plan
+            feedback = [*evaluation.issues, evaluation.feedback]
+            continue
 
         if integrity_issues:
             evaluation = evaluation.model_copy(update={
@@ -166,8 +229,8 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
             })
 
         logger.info(
-            "Spatial planning iteration %s/%s | approved=%s | score=%s",
-            iteration, max_iterations, evaluation.approved, evaluation.score,
+            "Spatial planning iteration %s/%s | project_id=%s | approved=%s | score=%s",
+            iteration, max_iterations, request.project_id, evaluation.approved, evaluation.score,
         )
         if evaluation.approved:
             return SpatialPlanResponse(
@@ -177,9 +240,7 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
                 plan=plan,
                 evaluation=evaluation,
                 retrieved_primitive_ids=sorted({
-                    item["id"]
-                    for items in retrieved.values()
-                    for item in items
+                    item["id"] for items in retrieved.values() for item in items
                 }),
             )
 
@@ -188,7 +249,12 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         if not any(item.strip() for item in feedback):
             feedback = ["Revise the spatial plan and re-check all constraints."]
 
-    assert previous_plan is not None and evaluation is not None
+    if previous_plan is None or evaluation is None:
+        detail = last_planner_error or "The planner did not produce a valid SpatialPlan."
+        raise RuntimeError(
+            f"Spatial planner exhausted {max_iterations} iteration(s) without a valid plan: {detail}"
+        )
+
     return SpatialPlanResponse(
         success=False,
         approved=False,
@@ -196,8 +262,6 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         plan=previous_plan,
         evaluation=evaluation,
         retrieved_primitive_ids=sorted({
-            item["id"]
-            for items in retrieved.values()
-            for item in items
+            item["id"] for items in retrieved.values() for item in items
         }),
     )
