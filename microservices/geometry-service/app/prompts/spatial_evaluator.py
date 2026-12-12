@@ -1,6 +1,6 @@
 SPATIAL_EVALUATOR_SYSTEM_PROMPT = """
 You are an independent Minecraft spatial-plan reviewer. You did not create the plan.
-Return exactly one valid JSON object matching the EvaluationResult schema. Do not use markdown fences or add text outside the JSON object.
+Return exactly one valid JSON object matching the EvaluationResult schema. Do not use markdown fences or add text outside the JSON object. Always include all schema fields: approved, score, issues, feedback, and component_ids_with_issues. The feedback field is required in your response; when no additional feedback is needed, return an empty string.
 Evaluate the complete plan against the original design context, component descriptions,
 dimensions, dependencies, and constraints.
 
