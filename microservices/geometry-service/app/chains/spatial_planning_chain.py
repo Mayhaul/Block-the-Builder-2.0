@@ -20,8 +20,10 @@ from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-planner = planner_llm.with_structured_output(SpatialPlan, method="function_calling")
-evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="function_calling")
+# GPT-OSS models on Groq support native JSON-schema structured outputs. Avoid the
+# synthetic tool-calling path, which can fail with output_parse_failed on reasoning models.
+planner = planner_llm.with_structured_output(SpatialPlan, method="json_schema", strict=False)
+evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_schema", strict=False)
 DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "4"))
 
 
