@@ -4,6 +4,7 @@ import os
 from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.output_parsers import PydanticOutputParser
 from app.models.llms import planner_model, evaluator_model
 from app.models.schemas import (
     ComponentInput, SpatialPlanningRequest, SpatialPlan, EvaluationResult,
@@ -17,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 planner = planner_model.with_structured_output(SpatialPlan)
 evaluator = evaluator_model.with_structured_output(EvaluationResult)
+plan_parser = PydanticOutputParser(pydantic_object=SpatialPlan)
+evaluation_parser = PydanticOutputParser(pydantic_object=EvaluationResult)
 DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "4"))
 RETRIEVAL_K = int(os.getenv("GEOMETRY_PRIMITIVE_RETRIEVAL_K", "6"))
 
@@ -96,10 +99,12 @@ async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanni
             "iteration": iteration,
             "max_iterations": max_iterations,
         }
-        plan = await planner.ainvoke([
+        plan_result = await planner.ainvoke([
             SystemMessage(content=SPATIAL_PLANNER_SYSTEM_PROMPT),
             HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
         ])
+        # Structured model output is parsed again against the declared contract.
+        plan = plan_parser.parse(plan_result.model_dump_json())
 
         integrity_issues = _plan_integrity_issues(plan, request.components, retrieved)
         evaluation_payload = {
@@ -108,10 +113,11 @@ async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanni
             "deterministic_integrity_issues": integrity_issues,
             "iteration": iteration,
         }
-        evaluation = await evaluator.ainvoke([
+        evaluation_result = await evaluator.ainvoke([
             SystemMessage(content=SPATIAL_EVALUATOR_SYSTEM_PROMPT),
             HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
         ])
+        evaluation = evaluation_parser.parse(evaluation_result.model_dump_json())
 
         # The evaluator is authoritative for spatial quality, but cannot overrule
         # hard contract violations detected by the service itself.
