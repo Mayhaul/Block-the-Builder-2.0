@@ -24,5 +24,5 @@ def _chat_model(model: str, max_tokens: int) -> ChatGroq:
         reasoning_effort=REASONING_EFFORT,
     )
 
-planner_llm = _chat_model(os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME), 1800)
-evaluator_llm = _chat_model(os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME), 700)
+planner_llm = _chat_model(os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME), int(os.getenv("GEOMETRY_PLANNER_MAX_TOKENS", "4096")))
+evaluator_llm = _chat_model(os.getenv("GEOMETRY_EVALUATOR_MODEL", MODEL_NAME), int(os.getenv("GEOMETRY_EVALUATOR_MAX_TOKENS", "2048")))
