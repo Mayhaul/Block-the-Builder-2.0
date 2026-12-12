@@ -5,6 +5,7 @@ def retrieve_primitives(component: dict, k: int = 5) -> list[dict]:
     """Query the persistent Chroma collection populated from the repository JSONL KB."""
     normalized_component = {
         "name": component.get("component_name") or component.get("name", ""),
+        "aliases": component.get("aliases", []),
         "description": " ".join([
             str(component.get("description", "")),
             str(component.get("geometry", "")),
