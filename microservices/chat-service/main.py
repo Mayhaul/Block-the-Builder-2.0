@@ -402,6 +402,17 @@ async def generate_from_approved_blueprint(request: dict = Body(...)):
             values = design_context.get(key, [])
             if isinstance(values, list):
                 global_constraints.extend(str(value) for value in values if value)
+    known_dimensions = {
+        key: dimensions.get(key)
+        for key in ("width", "height", "length")
+        if isinstance(dimensions.get(key), int) and not isinstance(dimensions.get(key), bool) and dimensions.get(key) > 0
+    }
+    if known_dimensions:
+        global_constraints.append(
+            "Overall structure dimensions in blocks: "
+            + ", ".join(f"{key}={value}" for key, value in known_dimensions.items())
+            + ". Treat unspecified dimensions as unknown."
+        )
     if specification.get("instructions"):
         global_constraints.append(str(specification["instructions"]))
     if specification.get("materials"):
