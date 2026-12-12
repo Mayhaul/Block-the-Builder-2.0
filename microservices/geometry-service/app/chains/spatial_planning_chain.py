@@ -6,6 +6,7 @@ from typing import Any
 
 from langchain_core.messages import SystemMessage, HumanMessage
 from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.runnables import RunnableLambda
 from app.models.llms import planner_model, evaluator_model
 from app.models.schemas import (
     ComponentInput, SpatialPlanningRequest, SpatialPlan, EvaluationResult,
@@ -38,6 +39,10 @@ def _retrieve_for_components(components: list[ComponentInput]) -> dict[str, list
             _component_payload(component), RETRIEVAL_K
         )
     return results
+
+
+# Custom retrieval runnable: component descriptions -> relevant Nucleation primitives.
+retrieval_runnable = RunnableLambda(_retrieve_for_components)
 
 
 def _plan_integrity_issues(
@@ -74,7 +79,9 @@ def _plan_integrity_issues(
 
 async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanningResponse:
     components = [_component_payload(component) for component in request.components]
-    retrieved = await asyncio.to_thread(_retrieve_for_components, request.components)
+    # Retrieval runs as the first LangChain step. RunnableLambda.ainvoke
+    # offloads this synchronous vector-store operation from the event loop.
+    retrieved = await retrieval_runnable.ainvoke(request.components)
 
     planning_context = {
         "project_id": request.project_id,
