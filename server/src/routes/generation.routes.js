@@ -49,17 +49,33 @@ router.post('/', async (req, res, next) => {
         }).sort({ createdAt: -1, _id: -1 }).lean();
 
         const llmResponse = latestAssistantMessage?.llmResponse || {};
-        const blueprint = llmResponse.blueprint;
-        if (!blueprint || typeof blueprint !== 'object' || Array.isArray(blueprint)) {
+
+        if (!Array.isArray(specification.components) || specification.components.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: 'The assistant has not produced a generation-ready component blueprint. Ask the chat assistant to prepare the blueprint first.'
+                message: 'Add at least one component to the specification before approving generation.'
             });
         }
 
-        if (!Array.isArray(specification.components) || specification.components.length === 0) {
-            return res.status(400).json({ success: false, message: 'The specification must contain at least one component.' });
-        }
+        // A semantic blueprint is preferred when the chat model has already prepared one.
+        // The specification editor is also an explicit, user-approved source of components,
+        // so do not block generation just because the latest chat turn has blueprint: null.
+        const savedBlueprint = llmResponse.blueprint;
+        const blueprint = (
+            savedBlueprint &&
+            typeof savedBlueprint === 'object' &&
+            !Array.isArray(savedBlueprint) &&
+            Array.isArray(savedBlueprint.components) &&
+            savedBlueprint.components.length > 0
+        ) ? savedBlueprint : {
+            name: specification.name || specification.type || 'Minecraft structure',
+            description: [
+                specification.style,
+                specification.type,
+                specification.instructions
+            ].filter(Boolean).join(' '),
+            components: specification.components
+        };
 
         specification.status = 'approved';
         await specification.save();
@@ -83,7 +99,11 @@ router.post('/', async (req, res, next) => {
             {
                 projectId: project._id.toString(),
                 specification: specification.toObject(),
-                designContext: llmResponse.designContext || {},
+                designContext: llmResponse.designContext || {
+                    designSummary: specification.instructions || `${specification.style || 'Custom'} ${specification.type || 'Minecraft structure'}`,
+                    confirmedRequirements: [],
+                    constraints: []
+                },
                 blueprint
             },
             { timeout: 240000 }
