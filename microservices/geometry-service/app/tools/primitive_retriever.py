@@ -1,9 +1,9 @@
 from app.tools.primitive_vector_store import retrieve_primitives as search_primitive_records
 
-MAX_PRIMITIVE_CONTEXT_CHARS = 1400
+MAX_PRIMITIVE_CONTEXT_CHARS = 500
 
 
-def retrieve_primitives(component: dict, k: int = 2) -> list[dict]:
+def retrieve_primitives(component: dict, k: int = 1) -> list[dict]:
     """Retrieve compact, component-specific generator records for LLM grounding."""
     normalized_component = {
         "name": component.get("component_name") or component.get("name", ""),
