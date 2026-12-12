@@ -104,7 +104,7 @@ router.post('/', async (req, res, next) => {
 
         if (result.approved) {
             // MS2 has completed spatial planning only. Schematic generation/upload remain pending.
-            job.status = 'processing';
+            job.status = 'awaiting_generation';
             job.currentStage = 'generation';
         } else {
             job.status = 'failed';
