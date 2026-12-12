@@ -18,7 +18,7 @@ function Row({ icon: Icon, label, children }) {
 
 const COMPLEXITY_TONE = { Low: 'border-moss text-moss-light', Medium: 'border-gold/70 text-gold', High: 'border-orange-400 text-orange-300', Extreme: 'border-ember text-red-300' };
 
-export default function SpecPanel({ spec, onSave, onGenerate, running, jobCompleted, hasConversation }) {
+export default function SpecPanel({ spec, onSave, onGenerate, running, jobCompleted, hasConversation, specSynced }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [errors, setErrors] = useState({});
@@ -35,9 +35,9 @@ export default function SpecPanel({ spec, onSave, onGenerate, running, jobComple
     setSaving(true);
     setSyncError('');
     const clean = { ...draft, name: draft.name.trim(), dimensions: Object.fromEntries(Object.entries(draft.dimensions).map(([k, v]) => [k, Number(v)])) };
-    try { await onSave(clean); }
-    catch (err) { setSyncError(`Saved locally, but syncing failed: ${getErrorMessage(err, 'unknown error')}`); }
-    finally { setSaving(false); setEditing(false); }
+    try { await onSave(clean); setEditing(false); }
+    catch (err) { setSyncError(`Could not sync specification: ${getErrorMessage(err, 'unknown error')}`); }
+    finally { setSaving(false); }
   };
 
   const specErrors = spec ? validateSpec(spec) : {};
@@ -88,7 +88,8 @@ export default function SpecPanel({ spec, onSave, onGenerate, running, jobComple
           ) : (
             <>
               {incomplete && <p className="text-xs text-red-300">The specification is incomplete. Use Edit to fix it before generating.</p>}
-              <Button variant="gold" icon={Rocket} className="w-full" disabled={running || incomplete || !hasConversation} loading={running}
+              {!specSynced && <p className="text-xs text-red-300">This specification has not been saved to the server. Retry saving before generating.</p>}
+              <Button variant="gold" icon={Rocket} className="w-full" disabled={running || incomplete || !hasConversation || !specSynced} loading={running}
                 onClick={() => onGenerate(spec)}>
                 {running ? 'Generating…' : jobCompleted ? 'Approve & generate again' : 'Approve & generate'}
               </Button>
