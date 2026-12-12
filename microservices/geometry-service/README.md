@@ -15,13 +15,13 @@ cp .env.example .env
 uvicorn main:app --reload --port 8002
 ```
 
-Set `GROQ_API_KEY`. The first spatial-plan request initializes the persistent Chroma
-collection and embeds the records in `app/tools/nucleation_primitives_vector_kb.jsonl`.
-The local vector database is stored in `vector_db/` by default and is ignored by Git.
+Set `GROQ_API_KEY`. The application loads the persistent Chroma collection from
+`app/tools/nucleation_primitives_vector_kb.jsonl` during startup. The local vector
+database is stored in `vector_db/` by default and is ignored by Git.
 
 ## Internal API
 
-`POST /ms2/spatial-plan`
+`POST /ms2/plan` (also available as `POST /ms2/spatial-plan`)
 
 Example request:
 
@@ -29,9 +29,13 @@ Example request:
 {
   "project_id": "project-id",
   "structure_name": "Castle",
-  "design_context": "A compact medieval castle with a central keep and four corner towers.",
+  "structure_description": "A compact medieval castle with a central keep and four corner towers.",
+  "design_context": {
+    "designSummary": "A compact medieval castle.",
+    "confirmedRequirements": ["Four corner towers"]
+  },
   "coordinate_system": "Minecraft XYZ coordinates; Y is vertical.",
-  "global_constraints": ["Keep the complete structure within  forty blocks wide."],
+  "global_constraints": ["Keep the complete structure within forty blocks wide."],
   "components": [
     {
       "component_id": "keep",
@@ -49,20 +53,27 @@ Example request:
       "dimensions": {"width": 16, "height": 3, "depth": 16}
     }
   ],
-  "max_iterations": 4
+  "max_iterations": 4,
+  "retrieval_k": 5
 }
 ```
 
-The request requires at least one component. Every component needs a stable
-`component_id` and `component_name`. Additional component properties are preserved
-and passed to the planner.
+Every component requires a stable `component_id`, `component_name`, and description.
+The service retrieves generator records separately for each component. Only retrieved
+generator IDs may be selected, and each component must have at least one selected
+generator for the plan to pass deterministic integrity checks.
 
 ## Response behaviour
 
-- `status: approved` and `converged: true`: evaluator accepted the plan.
-- `status: needs_revision` and `converged: false`: iteration budget was exhausted.
-  The latest plan and evaluator feedback are returned; the caller must not treat it
-  as approved or start schematic generation.
+The response contains:
+
+- `success` and `approved`: whether the evaluator accepted the spatial plan.
+- `iterations`: how many planner/evaluator iterations were used.
+- `plan`: component local/world origins, bounds, attachment points, and selected primitives.
+- `evaluation`: score, issues, and feedback.
+- `retrieved_primitive_ids`: generator IDs retrieved from the knowledge base.
+
+A response with `approved: false` must not be treated as a valid spatial plan.
 
 The planner and evaluator are separate ChatGroq model instances. Their model IDs can
 be configured independently with `GEOMETRY_PLANNER_MODEL` and
