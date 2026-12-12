@@ -23,9 +23,6 @@ The local vector database is stored in `vector_db/` by default and is ignored by
 
 `POST /ms2/spatial-plan`
 
-Optional internal authentication: if `INTERNAL_SERVICE_KEY` is configured, send it
-as the `X-Internal-Service-Key` header.
-
 Example request:
 
 ```json
