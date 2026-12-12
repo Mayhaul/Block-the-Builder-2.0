@@ -30,9 +30,42 @@ def _retrieve_for_components(components: list[ComponentInput]) -> dict[str, list
     # LLM-invented tool call. Each component gets its own grounded candidates.
     results: dict[str, list[dict]] = {}
     for component in components:
-        payload = _component_payload(component)
-        results[component.component_id] = retrieve_primitives(payload, RETRIEVAL_K)
+        results[component.component_id] = retrieve_primitives(
+            _component_payload(component), RETRIEVAL_K
+        )
     return results
+
+
+def _plan_integrity_issues(
+    plan: SpatialPlan,
+    components: list[ComponentInput],
+    retrieved: dict[str, list[dict]],
+) -> list[str]:
+    """Hard checks for omissions, duplicates, and primitive hallucinations."""
+    issues: list[str] = []
+    expected_ids = {component.component_id for component in components}
+    actual_ids = [placement.component_id for placement in plan.placements]
+
+    missing = expected_ids - set(actual_ids)
+    unexpected = set(actual_ids) - expected_ids
+    duplicates = {item for item in actual_ids if actual_ids.count(item) > 1}
+
+    if missing:
+        issues.append(f"Plan omitted required component IDs: {sorted(missing)}.")
+    if unexpected:
+        issues.append(f"Plan introduced unknown component IDs: {sorted(unexpected)}.")
+    if duplicates:
+        issues.append(f"Plan contains duplicate component IDs: {sorted(duplicates)}.")
+
+    for placement in plan.placements:
+        allowed = {item["id"] for item in retrieved.get(placement.component_id, [])}
+        for primitive in placement.retrieved_primitives:
+            if primitive.primitive_id not in allowed:
+                issues.append(
+                    f"Component {placement.component_id} selected primitive "
+                    f"{primitive.primitive_id}, which was not retrieved for that component."
+                )
+    return issues
 
 
 async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanningResponse:
@@ -68,16 +101,30 @@ async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanni
             HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
         ])
 
-        # Evaluator receives both original requirements and the exact candidate plan.
+        integrity_issues = _plan_integrity_issues(plan, request.components, retrieved)
         evaluation_payload = {
             "original_requirements": planning_context,
             "candidate_plan": plan.model_dump(),
+            "deterministic_integrity_issues": integrity_issues,
             "iteration": iteration,
         }
         evaluation = await evaluator.ainvoke([
             SystemMessage(content=SPATIAL_EVALUATOR_SYSTEM_PROMPT),
             HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
         ])
+
+        # The evaluator is authoritative for spatial quality, but cannot overrule
+        # hard contract violations detected by the service itself.
+        if integrity_issues:
+            evaluation = evaluation.model_copy(update={
+                "approved": False,
+                "critical_issues": list(dict.fromkeys(
+                    evaluation.critical_issues + integrity_issues
+                )),
+                "feedback": list(dict.fromkeys(
+                    evaluation.feedback + integrity_issues
+                )),
+            })
 
         logger.info(
             "Spatial planning iteration %s/%s | approved=%s | score=%s",
@@ -100,8 +147,8 @@ async def run_spatial_planning(request: SpatialPlanningRequest) -> SpatialPlanni
         if not feedback:
             feedback = [evaluation.summary or "Revise the spatial plan and re-check all constraints."]
 
-    # Do not falsely claim agreement if the evaluator did not approve before the
-    # bounded iteration budget was exhausted. Return the best/latest plan explicitly.
+    # Never report agreement when the evaluator did not approve within the
+    # bounded retry budget. The caller receives the latest plan and feedback.
     assert previous_plan is not None and evaluation is not None
     return SpatialPlanningResponse(
         success=False,
