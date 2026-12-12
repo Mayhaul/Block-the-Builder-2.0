@@ -20,10 +20,8 @@ def _chat_model(model: str, max_tokens: int) -> ChatGroq:
         max_tokens=max_tokens,
         timeout=GROQ_TIMEOUT_SECONDS,
         max_retries=GROQ_MAX_RETRIES,
-        model_kwargs={
-            "include_reasoning": False,
-            "reasoning_effort": REASONING_EFFORT,
-        },
+        # Groq treats include_reasoning and reasoning_effort as mutually exclusive.
+        model_kwargs={"reasoning_effort": REASONING_EFFORT},
     )
 
 planner_llm = _chat_model(os.getenv("GEOMETRY_PLANNER_MODEL", MODEL_NAME), 1800)
