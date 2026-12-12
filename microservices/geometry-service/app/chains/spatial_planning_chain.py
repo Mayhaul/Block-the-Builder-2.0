@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # GPT-OSS models on Groq support native JSON-schema structured outputs.
 planner = planner_llm.with_structured_output(SpatialPlan, method="json_schema", strict=False)
 evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_schema", strict=False)
-DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "3"))
+DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "1"))
 
 
 def _component_payload(component: ComponentInput) -> dict[str, Any]:
@@ -33,7 +33,7 @@ def _component_payload(component: ComponentInput) -> dict[str, Any]:
 def _retrieve_for_components(payload: dict[str, Any]) -> dict[str, list[dict]]:
     """Retrieve once per component and reuse compact candidates across retries."""
     components: list[ComponentInput] = payload["components"]
-    retrieval_k: int = payload["retrieval_k"]
+    retrieval_k: int = min(payload["retrieval_k"], 1)
     results: dict[str, list[dict]] = {}
     for component in components:
         results[component.component_id] = retrieve_primitives(
@@ -120,7 +120,7 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         "project_id": request.project_id,
         "structure_name": request.structure_name,
         "structure_description": request.structure_description,
-        "design_context": request.design_context,
+        "design_context": (request.design_context[:500] if isinstance(request.design_context, str) else None),
         "coordinate_system": request.coordinate_system,
         "global_constraints": request.global_constraints,
         "components": components_payload,
@@ -128,7 +128,7 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
     }
     evaluator_context = _evaluator_requirements(request, retrieved)
 
-    max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 5))
+    max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 2))
     previous_plan: SpatialPlan | None = None
     feedback: list[str] = []
     evaluation: EvaluationResult | None = None
