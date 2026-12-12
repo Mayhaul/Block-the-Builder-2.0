@@ -20,8 +20,8 @@ from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-planner = planner_llm.with_structured_output(SpatialPlan)
-evaluator = evaluator_llm.with_structured_output(EvaluationResult)
+planner = planner_llm.with_structured_output(SpatialPlan, method="function_calling")
+evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="function_calling")
 DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "4"))
 
 
