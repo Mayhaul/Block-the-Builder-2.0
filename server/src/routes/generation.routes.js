@@ -61,13 +61,31 @@ router.post('/', async (req, res, next) => {
         // The specification editor is also an explicit, user-approved source of components,
         // so do not block generation just because the latest chat turn has blueprint: null.
         const savedBlueprint = llmResponse.blueprint;
+        const savedBlueprintComponents = Array.isArray(savedBlueprint?.components)
+            ? savedBlueprint.components
+            : [];
+        // Keep the user's approved component list authoritative, while retaining
+        // semantic details from the chat blueprint for components that still match.
+        const approvedComponents = specification.components.map((component) => {
+            const name = String(component).trim();
+            const matchingBlueprintComponent = savedBlueprintComponents.find((item) => {
+                const candidate = typeof item === 'string'
+                    ? item
+                    : item?.component_name || item?.name || item?.title || item?.type;
+                return String(candidate || '').trim().toLowerCase() === name.toLowerCase();
+            });
+
+            return matchingBlueprintComponent && typeof matchingBlueprintComponent === 'object'
+                && !Array.isArray(matchingBlueprintComponent)
+                ? { ...matchingBlueprintComponent, component_name: name, name }
+                : name;
+        });
         const blueprint = (
             savedBlueprint &&
             typeof savedBlueprint === 'object' &&
             !Array.isArray(savedBlueprint) &&
-            Array.isArray(savedBlueprint.components) &&
-            savedBlueprint.components.length > 0
-        ) ? { ...savedBlueprint, components: specification.components } : {
+            savedBlueprintComponents.length > 0
+        ) ? { ...savedBlueprint, components: approvedComponents } : {
             name: specification.name || specification.type || 'Minecraft structure',
             description: [
                 specification.style,
