@@ -67,7 +67,7 @@ router.post('/', async (req, res, next) => {
             !Array.isArray(savedBlueprint) &&
             Array.isArray(savedBlueprint.components) &&
             savedBlueprint.components.length > 0
-        ) ? savedBlueprint : {
+        ) ? { ...savedBlueprint, components: specification.components } : {
             name: specification.name || specification.type || 'Minecraft structure',
             description: [
                 specification.style,
