@@ -298,3 +298,157 @@ if __name__ == "__main__":
         port=8001,
         reload=True,
     )
+
+
+def _component_list_from_blueprint(blueprint: dict, specification: dict) -> list[dict]:
+    raw_components = blueprint.get("components") if isinstance(blueprint, dict) else None
+    if not isinstance(raw_components, list) or not raw_components:
+        raw_components = specification.get("components", [])
+
+    components = []
+    for index, item in enumerate(raw_components, start=1):
+        if isinstance(item, str):
+            name = item.strip()
+            details = {}
+        elif isinstance(item, dict):
+            details = item
+            name = str(
+                details.get("component_name")
+                or details.get("name")
+                or details.get("title")
+                or details.get("type")
+                or f"Component {index}"
+            ).strip()
+        else:
+            continue
+
+        if not name:
+            continue
+
+        description = str(
+            details.get("description")
+            or details.get("purpose")
+            or details.get("role")
+            or f"{name}, a component of the {specification.get('type', 'Minecraft structure')}."
+        )
+        dimensions = details.get("dimensions")
+        if not isinstance(dimensions, dict):
+            dimensions = {}
+
+        component = {
+            "component_id": str(details.get("component_id") or details.get("id") or f"component-{index}"),
+            "component_name": name,
+            "description": description,
+            "geometry": str(details.get("geometry") or details.get("shape") or ""),
+            "aliases": details.get("aliases") if isinstance(details.get("aliases"), list) else [],
+            "dimensions": {
+                key: value for key, value in dimensions.items()
+                if key in {"width", "height", "length", "radius", "diameter", "depth"}
+                and isinstance(value, (int, float)) and not isinstance(value, bool)
+            },
+            "anchors": details.get("anchors") if isinstance(details.get("anchors"), dict) else {},
+            "dependencies": details.get("dependencies") if isinstance(details.get("dependencies"), list) else [],
+            "constraints": details.get("constraints") if isinstance(details.get("constraints"), list) else [],
+        }
+        components.append(component)
+
+    if not components:
+        raise HTTPException(
+            status_code=400,
+            detail="The approved blueprint does not contain any usable components."
+        )
+    return components
+
+
+@app.post("/ms1/generate")
+async def generate_from_approved_blueprint(request: dict = Body(...)):
+    """Receive an approved design from Express and delegate spatial planning to MS2."""
+    project_id = request.get("projectId")
+    specification = request.get("specification")
+    blueprint = request.get("blueprint")
+    design_context = request.get("designContext") or {}
+
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise HTTPException(status_code=400, detail="A project ID is required.")
+    if not isinstance(specification, dict):
+        raise HTTPException(status_code=400, detail="A saved specification is required.")
+    if not isinstance(blueprint, dict):
+        raise HTTPException(status_code=400, detail="A generation-ready blueprint is required.")
+    if not isinstance(design_context, (dict, str)):
+        raise HTTPException(status_code=400, detail="Design context must be an object or string.")
+
+    components = _component_list_from_blueprint(blueprint, specification)
+    dimensions = specification.get("dimensions") or {}
+    if not isinstance(dimensions, dict):
+        dimensions = {}
+
+    design_summary = (
+        design_context.get("designSummary", "")
+        if isinstance(design_context, dict)
+        else str(design_context)
+    )
+    structure_description = str(
+        blueprint.get("description")
+        or blueprint.get("summary")
+        or blueprint.get("designSummary")
+        or design_summary
+        or specification.get("instructions")
+        or f"{specification.get('style', 'Custom')} {specification.get('type', 'Minecraft structure')}."
+    )
+
+    global_constraints = []
+    if isinstance(design_context, dict):
+        for key in ("constraints", "confirmedRequirements"):
+            values = design_context.get(key, [])
+            if isinstance(values, list):
+                global_constraints.extend(str(value) for value in values if value)
+    if specification.get("instructions"):
+        global_constraints.append(str(specification["instructions"]))
+    if specification.get("materials"):
+        global_constraints.append(
+            "Preferred materials: " + ", ".join(map(str, specification["materials"]))
+        )
+
+    geometry_service_url = os.getenv("GEOMETRY_SERVICE_URL", "http://localhost:8002").rstrip("/")
+    geometry_request = {
+        "project_id": project_id,
+        "structure_name": specification.get("name") or specification.get("type"),
+        "structure_description": structure_description,
+        "design_context": {
+            "designContext": design_context,
+            "blueprint": blueprint,
+            "specification": specification,
+        },
+        "components": components,
+        "global_constraints": global_constraints,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=210.0) as client:
+            response = await client.post(
+                f"{geometry_service_url}/ms2/plan",
+                json=geometry_request,
+            )
+            response.raise_for_status()
+            result = response.json()
+    except httpx.HTTPStatusError as error:
+        logger.exception("Geometry service rejected the approved blueprint.")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Geometry service returned HTTP {error.response.status_code}."
+        ) from error
+    except httpx.RequestError as error:
+        logger.exception("Could not reach geometry service.")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not reach the Geometry Microservice. Check GEOMETRY_SERVICE_URL."
+        ) from error
+
+    if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
+        raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
+
+    return {
+        "success": True,
+        "projectId": project_id,
+        "result": result,
+    }
