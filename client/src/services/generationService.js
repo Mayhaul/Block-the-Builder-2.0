@@ -71,7 +71,9 @@ const notConnected = () =>
 
 export const generationService = {
   async start({ projectId, specification }) {
-    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification });
+    // Express allows up to 240 seconds for the Chat/Geometry planning handoff.
+    // Keep the browser request alive slightly longer so it does not abandon a live job.
+    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification }, { timeout: 255000 });
     return normalizeJob(data.job || data);
   },
 
