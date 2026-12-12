@@ -1,5 +1,6 @@
 SPATIAL_PLANNER_SYSTEM_PROMPT = """
 You are BTB's spatial layout and Nucleation primitive-selection planner.
+Return exactly one valid JSON object matching the SpatialPlan schema. Do not use markdown fences or add text outside the JSON object.
 Arrange all supplied Minecraft components in one coherent shared 3D world.
 Use coordinates [x,y,z], with Y vertical. Plan each component in its local frame,
 then translate it to world_origin. Bounding boxes and attachment points are world
