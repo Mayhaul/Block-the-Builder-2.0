@@ -22,9 +22,10 @@ from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-# Use Groq tool/function calling for schema-constrained Pydantic output.
-planner = planner_llm.with_structured_output(SpatialPlan, method="function_calling")
-evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="function_calling")
+# Use JSON mode instead of forced tool calling. Groq can return a valid JSON body
+# without emitting a tool call, which function_calling rejects with tool_use_failed.
+planner = planner_llm.with_structured_output(SpatialPlan, method="json_mode")
+evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_mode")
 DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "1"))
 
 
@@ -173,7 +174,11 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         }
         try:
             plan = await planner.ainvoke([
-                SystemMessage(content=SPATIAL_PLANNER_SYSTEM_PROMPT),
+                SystemMessage(content=(
+                    SPATIAL_PLANNER_SYSTEM_PROMPT
+                    + "\\n\\nRequired JSON schema (follow exactly):\\n"
+                    + json.dumps(SpatialPlan.model_json_schema(), ensure_ascii=False)
+                )),
                 HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
             ])
             plan = _complete_plan(plan, request)
@@ -201,7 +206,11 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
         }
         try:
             evaluation = await evaluator.ainvoke([
-                SystemMessage(content=SPATIAL_EVALUATOR_SYSTEM_PROMPT),
+                SystemMessage(content=(
+                    SPATIAL_EVALUATOR_SYSTEM_PROMPT
+                    + "\\n\\nRequired JSON schema (follow exactly):\\n"
+                    + json.dumps(EvaluationResult.model_json_schema(), ensure_ascii=False)
+                )),
                 HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
             ])
         except (OutputParserException, ValidationError, ValueError, TypeError) as error:
