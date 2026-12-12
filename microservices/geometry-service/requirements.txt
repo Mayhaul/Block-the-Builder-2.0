@@ -1,0 +1,12 @@
+# API framework and validation
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+
+# LLMs and structured outputs
+langchain-core
+langchain-groq
+
+# Persistent vector database and local embeddings
+chromadb
