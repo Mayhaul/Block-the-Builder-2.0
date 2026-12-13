@@ -11,9 +11,10 @@ router = APIRouter(prefix="/ms2", tags=["Geometry planning"])
 @router.post("/plan", response_model=SpatialPlanResponse)
 @router.post("/spatial-plan", response_model=SpatialPlanResponse, include_in_schema=False)
 async def create_spatial_plan(request: SpatialPlanRequest):
-    """Plan relative component placement and select grounded Nucleation primitives.
+    """Plan and evaluate component placement, then map approved components to Nucleation primitives.
 
-    Called internally by the Chat Service after component decomposition.
+    Primitive retrieval and mapping happen only after spatial approval. Called internally
+    by the Chat Service after component decomposition.
     """
     try:
         return await run_spatial_planning(request)
