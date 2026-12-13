@@ -5,228 +5,238 @@ from typing import Any
 
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_core.runnables import RunnableLambda
 from pydantic import ValidationError
 
-from app.models.llms import planner_llm, evaluator_llm
+from app.models.llms import planner_llm, evaluator_llm, primitive_mapper_llm
 from app.models.schemas import (
     ComponentInput,
     SpatialPlanRequest,
-    SpatialPlan,
+    SpatialLayout,
+    SpatialLayoutComponent,
     EvaluationResult,
+    PrimitiveMappingResponse,
+    SpatialPlan,
+    PlannedComponent,
     SpatialPlanResponse,
 )
 from app.prompts.spatial_planner import SPATIAL_PLANNER_SYSTEM_PROMPT
 from app.prompts.spatial_evaluator import SPATIAL_EVALUATOR_SYSTEM_PROMPT
+from app.prompts.primitive_mapper import PRIMITIVE_MAPPER_SYSTEM_PROMPT
 from app.tools.primitive_retriever import retrieve_primitives
 
 logger = logging.getLogger(__name__)
 
-# Use JSON mode instead of forced tool calling. Groq can return a valid JSON body
-# without emitting a tool call, which function_calling rejects with tool_use_failed.
-planner = planner_llm.with_structured_output(SpatialPlan, method="json_mode")
+# Stage 1 and 2 have no primitive knowledge in their context.
+planner = planner_llm.with_structured_output(SpatialLayout, method="json_mode")
 evaluator = evaluator_llm.with_structured_output(EvaluationResult, method="json_mode")
-DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "1"))
+primitive_mapper = primitive_mapper_llm.with_structured_output(
+    PrimitiveMappingResponse, method="json_mode"
+)
+DEFAULT_MAX_ITERATIONS = int(os.getenv("GEOMETRY_MAX_ITERATIONS", "2"))
 
 
 def _component_payload(component: ComponentInput) -> dict[str, Any]:
     return component.model_dump()
 
 
-def _retrieve_for_components(payload: dict[str, Any]) -> dict[str, list[dict]]:
-    """Retrieve once per component and reuse compact candidates across retries."""
-    components: list[ComponentInput] = payload["components"]
-    retrieval_k: int = min(payload["retrieval_k"], 1)
-    results: dict[str, list[dict]] = {}
-    for component in components:
-        results[component.component_id] = retrieve_primitives(
-            _component_payload(component), retrieval_k
-        )
-    return results
-
-
-retrieval_runnable = RunnableLambda(_retrieve_for_components)
-
-
-def _plan_integrity_issues(
-    plan: SpatialPlan,
+def _layout_integrity_issues(
+    layout: SpatialLayout,
     components: list[ComponentInput],
-    retrieved: dict[str, list[dict]],
 ) -> list[str]:
     issues: list[str] = []
-    expected_ids = {component.component_id for component in components}
-    actual_ids = [item.component_id for item in plan.components]
+    expected_ids = [component.component_id for component in components]
+    actual_ids = [item.component_id for item in layout.components]
 
-    missing = expected_ids - set(actual_ids)
-    unexpected = set(actual_ids) - expected_ids
+    missing = set(expected_ids) - set(actual_ids)
+    unexpected = set(actual_ids) - set(expected_ids)
     duplicates = {item for item in actual_ids if actual_ids.count(item) > 1}
 
     if missing:
-        issues.append(f"Plan omitted required component IDs: {sorted(missing)}.")
+        issues.append(f"Layout omitted required component IDs: {sorted(missing)}.")
     if unexpected:
-        issues.append(f"Plan introduced unknown component IDs: {sorted(unexpected)}.")
+        issues.append(f"Layout introduced unknown component IDs: {sorted(unexpected)}.")
     if duplicates:
-        issues.append(f"Plan contains duplicate component IDs: {sorted(duplicates)}.")
-
-    for component in plan.components:
-        allowed = {
-            item["id"]
-            for item in retrieved.get(component.component_id, [])
-            if item.get("record_type") == "generator"
-        }
-        if not allowed:
-            issues.append(
-                f"No generator primitives were retrieved for component {component.component_id}."
-            )
-        if not component.selected_primitives:
-            issues.append(
-                f"Component {component.component_id} has no selected Nucleation primitive."
-            )
-        for primitive in component.selected_primitives:
-            if primitive.primitive_id not in allowed:
-                issues.append(
-                    f"Component {component.component_id} selected primitive "
-                    f"{primitive.primitive_id}, which was not retrieved for that component."
-                )
+        issues.append(f"Layout contains duplicate component IDs: {sorted(duplicates)}.")
     return issues
 
 
-def _evaluator_requirements(
-    request: SpatialPlanRequest,
-    retrieved: dict[str, list[dict]],
-) -> dict[str, Any]:
-    """Give the evaluator grounding IDs, not full primitive documentation."""
+def _complete_layout(layout: SpatialLayout, request: SpatialPlanRequest) -> SpatialLayout:
+    names = {item.component_id: item.component_name for item in request.components}
+    components = [
+        item.model_copy(update={
+            "name": item.name.strip() or names.get(item.component_id, item.component_id)
+        })
+        for item in layout.components
+    ]
+    if not components:
+        return layout
+    boxes = [item.bounding_box for item in components]
+    required = {"min_x", "max_x", "min_y", "max_y", "min_z", "max_z"}
+    if all(required.issubset(box) for box in boxes):
+        overall_bounds = {
+            "min_x": min(box["min_x"] for box in boxes),
+            "max_x": max(box["max_x"] for box in boxes),
+            "min_y": min(box["min_y"] for box in boxes),
+            "max_y": max(box["max_y"] for box in boxes),
+            "min_z": min(box["min_z"] for box in boxes),
+            "max_z": max(box["max_z"] for box in boxes),
+        }
+    else:
+        overall_bounds = layout.overall_bounds
+    return layout.model_copy(update={"components": components, "overall_bounds": overall_bounds})
+
+
+def _evaluator_requirements(request: SpatialPlanRequest) -> dict[str, Any]:
     return {
+        "structure_name": request.structure_name,
         "structure_description": request.structure_description,
+        "design_context": request.design_context,
         "coordinate_system": request.coordinate_system,
         "global_constraints": request.global_constraints,
-        "components": [
-            {
-                **component.model_dump(),
-                "available_primitive_ids": [
-                    item["id"] for item in retrieved.get(component.component_id, [])
-                ],
-            }
-            for component in request.components
-        ],
+        "components": [_component_payload(item) for item in request.components],
     }
-
-
-def _complete_plan(plan: SpatialPlan, request: SpatialPlanRequest) -> SpatialPlan:
-    """Fill safe presentation defaults and derive aggregate bounds from component boxes."""
-    names = {component.component_id: component.component_name for component in request.components}
-    completed_components = [
-        component.model_copy(update={
-            "name": component.name.strip() or names.get(component.component_id, component.component_id),
-        })
-        for component in plan.components
-    ]
-    boxes = [component.bounding_box for component in completed_components]
-    overall_bounds = {
-        "min_x": min(box["min_x"] for box in boxes),
-        "max_x": max(box["max_x"] for box in boxes),
-        "min_y": min(box["min_y"] for box in boxes),
-        "max_y": max(box["max_y"] for box in boxes),
-        "min_z": min(box["min_z"] for box in boxes),
-        "max_z": max(box["max_z"] for box in boxes),
-    }
-    return plan.model_copy(update={
-        "components": completed_components,
-        "overall_bounds": overall_bounds,
-    })
 
 
 def _schema_error(error: Exception) -> str:
     message = str(error).strip().replace("\n", " ")
-    return f"{type(error).__name__}: {message[:1600]}"
+    return f"{type(error).__name__}: {message[:1200]}"
+
+
+def _retrieve_component_primitives(
+    request: SpatialPlanRequest,
+) -> dict[str, list[dict]]:
+    """Retrieve tools only after the spatial layout has passed evaluation."""
+    results: dict[str, list[dict]] = {}
+    for component in request.components:
+        results[component.component_id] = retrieve_primitives(
+            _component_payload(component),
+            k=request.retrieval_k,
+        )
+    return results
+
+
+async def _map_primitives(
+    request: SpatialPlanRequest,
+    layout: SpatialLayout,
+    retrieved: dict[str, list[dict]],
+) -> dict[str, list]:
+    source_components = {item.component_id: item for item in request.components}
+    retrieved_ids = {
+        component_id: {record["id"] for record in records}
+        for component_id, records in retrieved.items()
+    }
+    payload_components = []
+    for placed in layout.components:
+        source = source_components[placed.component_id]
+        payload_components.append({
+            "component": source.model_dump(),
+            "approved_placement": placed.model_dump(),
+            "retrieved_generator_primitives": retrieved.get(placed.component_id, []),
+        })
+
+    mapping = await primitive_mapper.ainvoke([
+        SystemMessage(content=(
+            PRIMITIVE_MAPPER_SYSTEM_PROMPT
+            + "\n\nRequired JSON schema (follow exactly):\n"
+            + json.dumps(PrimitiveMappingResponse.model_json_schema(), ensure_ascii=False)
+        )),
+        HumanMessage(content=json.dumps({
+            "coordinate_system": layout.coordinate_system,
+            "components": payload_components,
+        }, ensure_ascii=False)),
+    ])
+
+    expected = {item.component_id for item in layout.components}
+    actual = [item.component_id for item in mapping.components]
+    if set(actual) != expected or len(actual) != len(expected):
+        raise ValueError(
+            "Primitive mapper component coverage mismatch. "
+            f"Expected {sorted(expected)}, received {sorted(actual)}."
+        )
+
+    selections: dict[str, list] = {}
+    for item in mapping.components:
+        allowed = retrieved_ids.get(item.component_id, set())
+        for primitive in item.selected_primitives:
+            if primitive.primitive_id not in allowed:
+                raise ValueError(
+                    f"Primitive mapper selected un-retrieved primitive "
+                    f"{primitive.primitive_id} for component {item.component_id}."
+                )
+        selections[item.component_id] = item.selected_primitives
+    return selections
 
 
 async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanResponse:
-    retrieved = await retrieval_runnable.ainvoke({
-        "components": request.components,
-        "retrieval_k": request.retrieval_k,
-    })
-
-    planning_context = {
-        "project_id": request.project_id,
-        "structure_name": request.structure_name,
-        "structure_description": request.structure_description,
-        "design_context": (request.design_context[:500] if isinstance(request.design_context, str) else None),
-        "coordinate_system": request.coordinate_system,
-        "global_constraints": request.global_constraints,
-        "components": [_component_payload(component) for component in request.components],
-        "retrieved_nucleation_primitives_by_component": retrieved,
-    }
-    evaluator_context = _evaluator_requirements(request, retrieved)
-    max_iterations = max(1, min(request.max_iterations or DEFAULT_MAX_ITERATIONS, 2))
-    previous_plan: SpatialPlan | None = None
+    max_iterations = max(1, min(
+        request.max_iterations or DEFAULT_MAX_ITERATIONS, 2
+    ))
+    previous_layout: SpatialLayout | None = None
     feedback: list[str] = []
     evaluation: EvaluationResult | None = None
     last_planner_error: str | None = None
 
+    # PHASE 1: spatial placement and iterative review. No primitive retrieval occurs here.
     for iteration in range(1, max_iterations + 1):
         planner_payload = {
-            **planning_context,
-            "previous_plan": previous_plan.model_dump() if previous_plan else None,
+            **_evaluator_requirements(request),
+            "previous_layout": previous_layout.model_dump() if previous_layout else None,
             "evaluator_feedback": feedback,
             "iteration": iteration,
             "max_iterations": max_iterations,
         }
         try:
-            plan = await planner.ainvoke([
+            layout = await planner.ainvoke([
                 SystemMessage(content=(
                     SPATIAL_PLANNER_SYSTEM_PROMPT
-                    + "\\n\\nRequired JSON schema (follow exactly):\\n"
-                    + json.dumps(SpatialPlan.model_json_schema(), ensure_ascii=False)
+                    + "\n\nRequired JSON schema (follow exactly):\n"
+                    + json.dumps(SpatialLayout.model_json_schema(), ensure_ascii=False)
                 )),
                 HumanMessage(content=json.dumps(planner_payload, ensure_ascii=False)),
             ])
-            plan = _complete_plan(plan, request)
+            layout = _complete_layout(layout, request)
             last_planner_error = None
         except (OutputParserException, ValidationError, ValueError, TypeError) as error:
             last_planner_error = _schema_error(error)
             logger.warning(
-                "Planner returned invalid SpatialPlan | project_id=%s | iteration=%s/%s | error=%s",
+                "Spatial planner returned invalid layout | project_id=%s | iteration=%s/%s | error=%s",
                 request.project_id, iteration, max_iterations, last_planner_error,
             )
             feedback = [
-                "Your previous response did not match the required SpatialPlan schema.",
+                "Your previous response did not match the SpatialLayout schema.",
                 last_planner_error,
-                "Return only the exact output skeleton from the system instructions. "
-                "Do not copy input component objects. Primitive parameters must be JSON objects.",
+                "Return a complete spatial layout matching the exact schema.",
             ]
             continue
 
-        integrity_issues = _plan_integrity_issues(plan, request.components, retrieved)
-        evaluation_payload = {
-            "original_requirements": evaluator_context,
-            "candidate_plan": plan.model_dump(),
-            "deterministic_integrity_issues": integrity_issues,
-            "iteration": iteration,
-        }
+        integrity_issues = _layout_integrity_issues(layout, request.components)
         try:
             evaluation = await evaluator.ainvoke([
                 SystemMessage(content=(
                     SPATIAL_EVALUATOR_SYSTEM_PROMPT
-                    + "\\n\\nRequired JSON schema (follow exactly):\\n"
+                    + "\n\nRequired JSON schema (follow exactly):\n"
                     + json.dumps(EvaluationResult.model_json_schema(), ensure_ascii=False)
                 )),
-                HumanMessage(content=json.dumps(evaluation_payload, ensure_ascii=False)),
+                HumanMessage(content=json.dumps({
+                    "original_requirements": _evaluator_requirements(request),
+                    "candidate_layout": layout.model_dump(),
+                    "deterministic_integrity_issues": integrity_issues,
+                    "iteration": iteration,
+                }, ensure_ascii=False)),
             ])
         except (OutputParserException, ValidationError, ValueError, TypeError) as error:
             evaluation_error = _schema_error(error)
             logger.warning(
-                "Evaluator returned invalid EvaluationResult | project_id=%s | iteration=%s/%s | error=%s",
+                "Spatial evaluator returned invalid EvaluationResult | project_id=%s | iteration=%s/%s | error=%s",
                 request.project_id, iteration, max_iterations, evaluation_error,
             )
             evaluation = EvaluationResult(
                 approved=False,
                 score=0,
                 issues=[f"Evaluator schema failure: {evaluation_error}"],
-                feedback="Evaluator output was invalid. Re-evaluate the supplied candidate plan "
-                         "using the required EvaluationResult schema.",
+                feedback="Re-evaluate the spatial layout using the required EvaluationResult schema.",
             )
-            previous_plan = plan
+            previous_layout = layout
             feedback = [*evaluation.issues, evaluation.feedback]
             continue
 
@@ -238,39 +248,77 @@ async def run_spatial_planning(request: SpatialPlanRequest) -> SpatialPlanRespon
             })
 
         logger.info(
-            "Spatial planning iteration %s/%s | project_id=%s | approved=%s | score=%s",
+            "Spatial evaluation iteration %s/%s | project_id=%s | approved=%s | score=%s",
             iteration, max_iterations, request.project_id, evaluation.approved, evaluation.score,
         )
         if evaluation.approved:
-            return SpatialPlanResponse(
-                success=True,
-                approved=True,
-                iterations=iteration,
-                plan=plan,
-                evaluation=evaluation,
-                retrieved_primitive_ids=sorted({
-                    item["id"] for items in retrieved.values() for item in items
-                }),
-            )
+            break
 
-        previous_plan = plan
+        previous_layout = layout
         feedback = list(dict.fromkeys([*evaluation.issues, evaluation.feedback]))
         if not any(item.strip() for item in feedback):
-            feedback = ["Revise the spatial plan and re-check all constraints."]
+            feedback = ["Revise the spatial layout and re-check all constraints."]
 
-    if previous_plan is None or evaluation is None:
-        detail = last_planner_error or "The planner did not produce a valid SpatialPlan."
+    if previous_layout is None and (evaluation is None or not evaluation.approved):
+        detail = last_planner_error or "The planner did not produce a valid SpatialLayout."
         raise RuntimeError(
-            f"Spatial planner exhausted {max_iterations} iteration(s) without a valid plan: {detail}"
+            f"Spatial planner exhausted {max_iterations} iteration(s) without a valid layout: {detail}"
         )
 
+    if evaluation is None:
+        raise RuntimeError("Spatial evaluation did not produce a result.")
+
+    # A rejected layout is returned for inspection; do not spend tokens on primitive mapping.
+    if not evaluation.approved:
+        rejected_layout = previous_layout
+        if rejected_layout is None:
+            raise RuntimeError("No spatial layout is available after evaluation.")
+        return SpatialPlanResponse(
+            success=False,
+            approved=False,
+            iterations=max_iterations,
+            plan=SpatialPlan(
+                coordinate_system=rejected_layout.coordinate_system,
+                components=[
+                    PlannedComponent(**item.model_dump(), selected_primitives=[])
+                    for item in rejected_layout.components
+                ],
+                overall_bounds=rejected_layout.overall_bounds,
+                layout_rationale=rejected_layout.layout_rationale,
+            ),
+            evaluation=evaluation,
+            retrieved_primitive_ids=[],
+        )
+
+    # PHASE 2: only an approved layout reaches the vector store and primitive mapper.
+    approved_layout = layout
+    retrieved = _retrieve_component_primitives(request)
+    if any(not records for records in retrieved.values()):
+        missing = sorted(key for key, records in retrieved.items() if not records)
+        raise ValueError(f"No Nucleation generator primitives retrieved for components: {missing}")
+
+    selections = await _map_primitives(request, approved_layout, retrieved)
+    final_components = [
+        PlannedComponent(
+            **item.model_dump(),
+            selected_primitives=selections[item.component_id],
+        )
+        for item in approved_layout.components
+    ]
+    final_plan = SpatialPlan(
+        coordinate_system=approved_layout.coordinate_system,
+        components=final_components,
+        overall_bounds=approved_layout.overall_bounds,
+        layout_rationale=approved_layout.layout_rationale,
+    )
+    retrieved_ids = sorted({
+        record["id"] for records in retrieved.values() for record in records
+    })
     return SpatialPlanResponse(
-        success=False,
-        approved=False,
-        iterations=max_iterations,
-        plan=previous_plan,
+        success=True,
+        approved=True,
+        iterations=iteration,
+        plan=final_plan,
         evaluation=evaluation,
-        retrieved_primitive_ids=sorted({
-            item["id"] for items in retrieved.values() for item in items
-        }),
+        retrieved_primitive_ids=retrieved_ids,
     )
