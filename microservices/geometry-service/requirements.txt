@@ -10,3 +10,6 @@ langchain-groq>=0.3.8
 
 # Persistent vector database and local default embedding function
 chromadb
+
+# Mistral model for the primitive-mapping stage
+langchain-mistralai>=0.2.0
