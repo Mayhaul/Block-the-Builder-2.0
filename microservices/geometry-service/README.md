@@ -15,8 +15,13 @@ cp .env.example .env
 uvicorn main:app --reload --port 8002
 ```
 
-Set `GROQ_API_KEY`. The application loads the persistent Chroma collection from
-`app/tools/nucleation_primitives_vector_kb.jsonl` during startup. The local vector
+Configure both provider keys in `.env`:
+
+- `GROQ_API_KEY` for LLM1 (spatial planner) and LLM2 (spatial evaluator).
+- `GEMINI_API_KEY` for LLM3 (primitive mapper).
+
+The application loads the persistent Chroma collection from
+`app/tools/nucleation_primitives_vector_kb.jsonl` during retrieval. The local vector
 database is stored in `vector_db/` by default and is ignored by Git.
 
 ## Internal API
@@ -75,10 +80,24 @@ The response contains:
 
 A response with `approved: false` must not be treated as a valid spatial plan.
 
-The planner and evaluator are separate ChatGroq model instances. Their model IDs can
-be configured independently with `GEOMETRY_PLANNER_MODEL` and
-`GEOMETRY_EVALUATOR_MODEL`. The evaluator's actionable feedback is passed back to
-the planner on each retry. The loop is capped to avoid unbounded token use.
+## LLM pipeline and configuration
+
+The pipeline uses three models with two providers:
+
+1. LLM1, the spatial planner, uses Groq. Configure it with
+   `GEOMETRY_PLANNER_MODEL`.
+2. LLM2, the spatial evaluator, uses Groq. Configure it with
+   `GEOMETRY_EVALUATOR_MODEL`.
+3. LLM3, the primitive mapper, uses Google Gemini. Configure it with
+   `GEOMETRY_MAPPER_MODEL`.
+
+The planner and evaluator run before primitive retrieval. If the evaluator rejects
+the layout, the planner can revise it without retrieving primitives or invoking LLM3.
+Only an approved layout proceeds to per-component vector retrieval and the Gemini
+primitive-mapping call. This keeps the mapper's token usage separate from Groq's TPM.
+
+The planner/evaluator loop is capped to avoid unbounded token use. The mapper may
+select only generator IDs retrieved for the corresponding component.
 
 This service only produces spatial plans and grounded primitive selections. It does
 not yet execute Nucleation geometry or export a schematic.
