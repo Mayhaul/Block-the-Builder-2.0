@@ -151,7 +151,7 @@ class ComponentInput(StrictModel):
     geometry: str = ""
     aliases: list[str] = Field(default_factory=list)
     dimensions: dict[str, float] = Field(default_factory=dict)
-    anchors: dict[str, str] = Field(default_factory=dict)
+    anchors: dict[str, object] = Field(default_factory=dict)
     dependencies: list[str] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)
 
