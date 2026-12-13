@@ -4,12 +4,10 @@ uvicorn[standard]
 pydantic>=2
 python-dotenv
 
-# LangChain and Groq structured outputs
+# LangChain model integrations
 langchain-core
 langchain-groq>=0.3.8
+langchain-google-genai>=2.1.0
 
 # Persistent vector database and local default embedding function
 chromadb
-
-# Mistral model for the primitive-mapping stage
-langchain-mistralai>=0.2.0
