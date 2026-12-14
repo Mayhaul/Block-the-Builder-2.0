@@ -56,7 +56,7 @@ router.post('/schematic', requireInternalService, receiveSchematic, async (req, 
 
         const timestamp = Math.floor(Date.now() / 1000).toString();
         const folder = 'block-the-builder/schematics';
-        const publicId = `btb-${projectId}-${jobId}`;
+        const publicId = `btb-${projectId}-${jobId}.schem`;
         const params = { folder, public_id: publicId, timestamp };
         const form = new FormData();
         form.append('file', new Blob([req.file.buffer], { type: 'application/octet-stream' }), req.file.originalname);
