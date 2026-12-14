@@ -6,7 +6,7 @@ export const STAGES = [
   { key: 'understanding', title: 'Understanding the prompt', hint: 'The AI reads your request.', owner: 'chat' },
   { key: 'specification', title: 'Generating structure specifications', hint: 'A structured blueprint is drafted for review.', owner: 'chat' },
   { key: 'geometry', title: 'Planning component geometry', hint: 'MS2 places components and selects grounded Nucleation primitives.', owner: 'backend' },
-  { key: 'structure', title: 'Generating Minecraft structure', hint: 'The spatial plan is ready; schematic generation is the next stage.', owner: 'backend' },
+  { key: 'structure', title: 'Generating Minecraft structure', hint: 'MS3 turns the spatial plan into a Minecraft schematic.', owner: 'backend' },
   { key: 'upload', title: 'Uploading generated file to cloud storage', hint: 'The schematic is stored securely.', owner: 'backend' },
   { key: 'completed', title: 'Generation completed', hint: 'Your schematic is ready to download.', owner: 'backend' },
 ];
@@ -58,7 +58,7 @@ export function normalizeJob(raw) {
     evaluation: raw.evaluation || null,
     error: raw.error?.message || raw.error || (status === 'failed' ? stages.find((s) => s.status === 'failed')?.message || 'Generation failed.' : null),
     project: raw.project ? normalizeProject(raw.project) : null,
-    fileUrl: raw.file?.url || raw.fileUrl || null,
+    fileUrl: raw.artifact?.secureUrl || raw.file?.url || raw.fileUrl || null,
   };
 }
 
@@ -71,9 +71,9 @@ const notConnected = () =>
 
 export const generationService = {
   async start({ projectId, specification }) {
-    // Express allows up to 240 seconds for the Chat/Geometry planning handoff.
-    // Keep the browser request alive slightly longer so it does not abandon a live job.
-    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification }, { timeout: 255000 });
+    // The synchronous hierarchy includes MS2 planning, MS3 generation, and Cloudinary upload.
+    // Keep the request open for the full generation handoff.
+    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification }, { timeout: 840000 });
     return normalizeJob(data.job || data);
   },
 

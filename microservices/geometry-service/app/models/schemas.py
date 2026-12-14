@@ -75,7 +75,6 @@ class PolygonPrismArgs(StrictModel):
     primitive: Literal["polygon_prism"]
     points: list[Point2] = Field(min_length=3)
     height: float = Field(gt=0)
-    axis: Vector3 = (0, 1, 0)
 
 
 class TorusArgs(StrictModel):
@@ -90,12 +89,14 @@ class LineArgs(StrictModel):
     primitive: Literal["line"]
     start: Vector3
     end: Vector3
+    thickness: float = Field(default=1, gt=0)
 
 
 class BezierArgs(StrictModel):
     primitive: Literal["bezier"]
     points: list[Vector3] = Field(min_length=2)
-    closed: bool = False
+    thickness: float = Field(default=1, gt=0)
+    resolution: int = Field(default=32, ge=2, le=512)
 
 
 class TubeAlongArgs(StrictModel):
@@ -109,17 +110,22 @@ class DiskArgs(StrictModel):
     radius: float = Field(gt=0)
     center: Vector3 = (0, 0, 0)
     normal: Vector3 = (0, 1, 0)
+    thickness: float = Field(default=1, gt=0)
 
 
 class PlaneArgs(StrictModel):
     primitive: Literal["plane"]
     point: Vector3
     normal: Vector3
+    u_extent: float = Field(default=32, gt=0)
+    v_extent: float = Field(default=32, gt=0)
+    thickness: float = Field(default=1, gt=0)
 
 
 class TriangleArgs(StrictModel):
     primitive: Literal["triangle"]
     points: tuple[Vector3, Vector3, Vector3]
+    thickness: float = Field(default=1, gt=0)
 
 
 PrimitiveCall = Annotated[
@@ -161,13 +167,16 @@ class GeometryPlanRequest(StrictModel):
     structure_name: str = "Minecraft structure"
     structure_description: str
     design_context: dict | str = Field(default_factory=dict)
+    specification: dict = Field(default_factory=dict)
     components: list[ComponentInput] = Field(min_length=1)
     global_constraints: list[str] = Field(default_factory=list)
+    materials: list[str] = Field(default_factory=list)
 
 
 class PlannedComponent(StrictModel):
     component_id: str
     component_name: str
+    material: str | None = None
     primitive_call: PrimitiveCall
     # Translation of the primitive's local coordinates into structure coordinates.
     position: Vector3

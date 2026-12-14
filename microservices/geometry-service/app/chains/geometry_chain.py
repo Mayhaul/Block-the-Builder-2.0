@@ -27,11 +27,12 @@ RULES:
 5. Place components so their positions and relationships form one coherent
    structure. Respect dimensions, anchors, dependencies and constraints.
 6. Use relative_to only when it references another supplied component_id.
-7. Do not claim exact dimensions when the input does not provide them.
+7. If the request supplies a materials list, select a suitable material for each component from that list and return it in the component material field. Do not invent a material outside that list.
+8. Do not claim exact dimensions when the input does not provide them.
    Make reasonable geometric estimates only when necessary.
-8. Do not use field-based or mesh-import tools. This request contains no
+9. Do not use field-based or mesh-import tools. This request contains no
    scalar field or uploaded mesh asset.
-9. Return only data matching the Pydantic output format. No markdown fences.
+10. Return only data matching the Pydantic output format. No markdown fences.
 
 RETRIEVED NUCLEATION DOCUMENTATION:
 {tool_context}

@@ -1,8 +1,8 @@
 # Block the Builder 2.0
 
-> Design Minecraft structures through an AI architectural assistant. Describe what you want to build, refine the design through conversation, and work toward a structured build specification and an eventually generated Minecraft schematic.
+Design Minecraft structures through an AI architectural assistant. Refine a specification through conversation, then generate a Minecraft schematic through a hierarchical three-microservice pipeline.
 
-**Block the Builder 2.0 (BTB)** is being developed as an AI-powered Minecraft structure design and generation platform. The current implementation focuses on the application foundation, project and conversation management, and the first AI chat workflow. Geometry planning, schematic generation, artifact storage, and the complete specifications experience are still under development.
+**Block the Builder 2.0 (BTB)** is being developed as an AI-powered Minecraft structure design and generation platform. The application includes project and conversation management, AI-assisted specifications, retrieval-grounded geometry planning, Nucleation schematic generation, and Express-owned Cloudinary artifact storage. The generation pipeline is implemented as MS1 → MS2 → MS3.
 
 ## Current progress
 
@@ -12,7 +12,11 @@
 - User authentication using Passport Local and session-based authentication.
 - Project creation, listing, retrieval, and soft deletion.
 - Project-scoped conversations with persisted user and assistant messages.
-- FastAPI chat microservice using LangChain and Groq.
+- FastAPI chat microservice using LangChain and Groq
+- Single-model geometry microservice using Chroma retrieval, local embeddings, and Pydantic output validation
+- Python Generator microservice mapping validated plans to the current Nucleation Shape API
+- Express Multer upload endpoint with signed Cloudinary upload and generation-job artifact persistence
+- Hierarchical MS1 → MS2 → MS3 generation handoff.
 - Structured JSON responses from the LLM, including conversational content, intent, clarification state, design context, and a blueprint field.
 - Request-scoped conversation context reconstructed from persisted messages.
 - Express-owned persistence for assistant messages and structured LLM output.
@@ -20,35 +24,21 @@
 - Mongoose post middleware to remove a project's chat messages when that project is soft-deleted.
 
 ### In progress / planned
-- Complete Specifications section and its frontend editing experience.
-- Blueprint approval and handoff into the generation workflow.
-- Geometry microservice for component placement and primitive planning.
-- Builder/generator service for creating Minecraft schematic files.
-- Cloud artifact storage and download flow.
-- Self-evaluation and correction loops for generated designs.
-- Retrieval-augmented generation (RAG) using existing Minecraft designs and references.
-- Production hardening, internal-service authentication, automated tests, and deployment configuration.
+- End-to-end runtime verification with live Groq, MongoDB, Nucleation, and Cloudinary credentials.
+- Production hardening and automated tests.
+- RAG over existing Minecraft design references in the chat workflow.
 
-The repository contains early scaffolding and models for parts of the future generation pipeline. Their presence does not mean the full pipeline is operational yet.
+MS2 intentionally uses one LLM and has no evaluator, scoring, or retry loop. The generation pipeline code is implemented, but live end-to-end operation still requires local configuration and testing.
 
 ## Architecture
 
 BTB uses a **hierarchical microservices architecture**. The React client communicates with the Express application server. Express owns user-facing APIs, authentication, authorization, and database persistence. It delegates AI-specific work to Python services over HTTP/JSON.
 
 ```text
-                         React Client
-                              |
-                              | HTTP / JSON
-                              v
-                     Express Application
-                      /       |        \
-                     /        |         \
-                MongoDB   Chat Service   (future)
-                           FastAPI       Geometry Service
-                           LangChain     Builder Service
-                              |
-                              v
-                            Groq
+React -> Express -> MS1 Chat Service -> MS2 Geometry Service -> MS3 Python Generator
+  ^                                                               |
+  |                                                               v
+  +---------------- Express / Multer / Cloudinary <----------------+
 ```
 
 ### Service responsibilities
@@ -60,9 +50,9 @@ BTB uses a **hierarchical microservices architecture**. The React client communi
 | Database | MongoDB, Mongoose | Users, projects, messages, specifications, generation jobs | Core models and persistence implemented |
 | Chat service | Python, FastAPI, LangChain | Build conversation context, invoke the LLM, return structured output | Initial workflow implemented |
 | LLM provider | Groq | Low-latency inference for the chat assistant | Integrated |
-| Geometry service | Planned: Python, FastAPI, LangChain | Decompose a blueprint into components, coordinates, and construction primitives | Planned |
-| Builder service | Planned: Python | Execute construction instructions and produce schematic artifacts | Planned |
-| Artifact storage | Planned cloud object storage | Store generated schematic files and expose storage references | Planned |
+| Geometry service | Python, FastAPI, LangChain, Chroma | Assign Nucleation primitives and spatially place components | Implemented |
+| Python Generator | Python, FastAPI, Nucleation | Generate and export `.schem` artifacts from the MS2 plan | Implemented |
+| Artifact storage | Express, Multer, Cloudinary | Validate, upload, and persist schematic artifact references | Implemented |
 
 ### Message lifecycle
 
@@ -85,8 +75,8 @@ The evolving architectural rationale is documented in [docs/Decisions.md](docs/D
 
 1. **Hierarchical microservices:** downstream services are orchestrated through the application flow rather than exposed as unrelated client-facing services.
 2. **Technology separation:** Express handles the main application API; FastAPI provides a Python environment suited to LangChain and AI workloads.
-3. **Design quality strategy:** conversational refinement, self-evaluation, specialized generation tools, and retrieval from design references are intended to improve generated structures.
-4. **Persistence ownership:** Express owns database persistence. A future builder service is expected to upload generated artifacts and return a storage reference for Express to persist.
+3. **Geometry planning:** MS2 retrieves Nucleation API documentation from Chroma and uses one LLM to produce a Pydantic-validated spatial plan.
+4. **Persistence ownership:** Express owns database persistence and Cloudinary credentials. MS3 sends the generated schematic to Express through a Multer endpoint; Express returns the Cloudinary reference.
 5. **Component-based generation:** a high-level blueprint is intended to be decomposed into components before geometry planning and block generation.
 6. **Schema design:** MongoDB schemas are designed around project, conversation, specification, and generation-job relationships.
 7. **Request-scoped memory:** conversation context is rebuilt per request from the selected project's persisted messages to avoid sharing mutable global memory between users or projects.
@@ -136,9 +126,9 @@ These decisions describe the intended architecture and current implementation bo
 │       ├── models/             # Mongoose models
 │       └── routes/             # Public and internal API routes
 ├── microservices/
-│   ├── chat-service/           # FastAPI + LangChain + Groq
-│   ├── geometry-service/       # Planned geometry service
-│   └── python-generator/       # Planned schematic builder
+│   ├── chat-service/           # MS1: FastAPI + LangChain + Groq
+│   ├── geometry-service/       # MS2: Chroma-grounded spatial planner
+│   └── python-generator/       # MS3: Nucleation schematic generator
 ├── docs/
 │   ├── Decisions.md            # Architecture decision log
 │   ├── API_CONTRACTS.md        # API contract documentation
@@ -152,7 +142,7 @@ These decisions describe the intended architecture and current implementation bo
 ### Prerequisites
 
 - Node.js and npm
-- Python 3.10+ (use a version supported by the installed dependencies)
+- Python 3.12+ for the current Nucleation wheel
 - MongoDB, local or hosted
 - A Groq API key
 
@@ -178,6 +168,10 @@ Create a `.env` file in `server/` and configure the variables used by the server
 MONGO_URI=your_mongodb_connection_string
 SESSION_SECRET=replace_with_a_long_random_secret
 CHAT_SERVICE_URL=http://localhost:8001
+INTERNAL_SERVICE_KEY=the_same_long_random_secret_used_by_all_microservices
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
 The database configuration reads the MongoDB connection string from the server environment. Keep real credentials out of version control.
@@ -188,7 +182,7 @@ Start the server using the repository's configured entry point:
 node src/server.js
 ```
 
-The Express server listens on port `8080`.
+The Express server listens on port `8080`. The Cloudinary values and `INTERNAL_SERVICE_KEY` are server-only secrets.
 
 ### 3. Configure the chat microservice
 
@@ -231,7 +225,7 @@ Run FastAPI:
 uvicorn main:app --reload --host 0.0.0.0 --port 8001
 ```
 
-The chat service exposes a health endpoint at `GET http://localhost:8001/health`.
+The chat service exposes a health endpoint at `GET http://localhost:8001/health`. Configure the same INTERNAL_SERVICE_KEY used by Express in this service's .env file.
 
 ### 4. Configure and run the frontend
 
@@ -258,7 +252,7 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-> Start MongoDB, Express, and the chat service before using AI chat. The frontend is configured to call Express, not the Python microservice directly.
+> Start MongoDB, Express, and the chat service before using AI chat. For generation, also run MS2 on port 8002 and MS3 on port 8003. See docs/GENERATION_PIPELINE.md for the complete setup and environment variables. The frontend calls Express, not the Python microservices directly.
 
 ## API overview
 
@@ -278,8 +272,9 @@ Internal endpoints used by the Chat Service are mounted under `/internal/ms1`:
 
 - `GET /internal/ms1/conversations/:projectId`
 - `POST /internal/ms1/messages`
+- `POST /internal/ms1/specifications`
 
-**Security note:** the internal microservice routes currently do not enforce service-to-service authentication. They are development-stage endpoints and must be protected before exposing the application to production traffic.
+Internal MS1 persistence, MS1 generation, MS2 planning, MS3 generation, and Express upload endpoints validate the shared x-internal-service-key header. Configure the same secret in Express and all Python services. Health endpoints remain public.
 
 ## LLM response shape
 
@@ -308,16 +303,17 @@ The assistant's `content` is stored as the message body. The complete structured
 ## Development notes
 
 - The project is under active development. API contracts and service boundaries may evolve.
-- The current chat flow is implemented; geometry planning and schematic generation are not yet complete.
+- The chat and generation flows are separate: chat persists user/assistant messages and specifications; approving generation starts the MS1 → MS2 → MS3 pipeline.
 - RAG-related dependencies are present, but retrieval is not yet wired into the chat workflow.
 - Do not commit `.env` files, API keys, session secrets, or database credentials.
-- The server package currently does not define an automated test suite.
+- The server package currently does not define an automated test suite. The full external-service pipeline still needs local end-to-end verification with credentials configured.
 
 ## Documentation
 
 - [Architecture decisions](docs/Decisions.md)
 - [API contracts](docs/API_CONTRACTS.md)
 - [Migration notes](MIGRATION.md)
+- [Generation pipeline setup and contracts](docs/GENERATION_PIPELINE.md)
 - [High-level design documents](docs/HLD/)
 
 ## License

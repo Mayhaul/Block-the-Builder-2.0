@@ -1,7 +1,9 @@
 import logging
+import hmac
+import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.chains.geometry_chain import generate_spatial_plan
@@ -46,7 +48,10 @@ async def health_check():
 
 
 @app.post("/ms2/plan", response_model=GeometryPlanResponse)
-async def create_spatial_plan(request: GeometryPlanRequest):
+async def create_spatial_plan(request: GeometryPlanRequest, x_internal_service_key: str | None = Header(default=None)):
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     try:
         plan = await generate_spatial_plan(request)
         return GeometryPlanResponse(

@@ -1,3 +1,4 @@
+import hashlib
 import os
 from pathlib import Path
 
@@ -38,20 +39,29 @@ def ingest_nucleation_tools(force_rebuild: bool = False) -> int:
     if not KNOWLEDGE_FILE.exists():
         raise FileNotFoundError(f"Nucleation knowledge file not found: {KNOWLEDGE_FILE}")
 
+    markdown = KNOWLEDGE_FILE.read_text(encoding="utf-8")
+    source_hash = hashlib.sha256(markdown.encode("utf-8")).hexdigest()
     vector_store = get_vector_store()
     collection = vector_store._collection
 
-    if force_rebuild and collection.count():
+    existing = collection.get(limit=1, include=["metadatas"])
+    metadata = (existing.get("metadatas") or [None])[0] if existing else None
+    indexed_hash = metadata.get("source_hash") if isinstance(metadata, dict) else None
+
+    if force_rebuild or (collection.count() and indexed_hash != source_hash):
         collection.delete(where={"source": str(KNOWLEDGE_FILE)})
 
-    if collection.count():
+    if collection.count() and indexed_hash == source_hash and not force_rebuild:
         return collection.count()
 
-    markdown = KNOWLEDGE_FILE.read_text(encoding="utf-8")
     splitter = MarkdownTextSplitter(chunk_size=1000, chunk_overlap=150)
     documents = splitter.create_documents(
         [markdown],
-        metadatas=[{"source": str(KNOWLEDGE_FILE), "topic": "Nucleation generator tools"}],
+        metadatas=[{
+            "source": str(KNOWLEDGE_FILE),
+            "source_hash": source_hash,
+            "topic": "Verified Nucleation Python Shape API",
+        }],
     )
 
     vector_store.add_documents(documents)

@@ -55,7 +55,7 @@ python -c "from app.vectorstore.store import ingest_nucleation_tools; print(inge
 
 `POST /ms2/plan`
 
-The request contract matches the payload currently sent by the Chat Service
+The request contract matches the payload sent by MS1. The shared primitive knowledge source now documents the verified Nucleation Python binding constructors used by MS3.
 to the Geometry Service. The response contains `success`, `project_id`,
 and a validated `plan` object.
 

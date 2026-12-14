@@ -42,6 +42,12 @@ const generationJobSchema = new mongoose.Schema(
         retrievedPrimitiveIds: { type: [String], default: [] },
         artifact: {
             storageKey: String,
+            publicId: String,
+            secureUrl: String,
+            filename: String,
+            format: String,
+            structureName: String,
+            structureDescription: String,
             fileType: { type: String, default: "schem" },
             fileSize: Number,
             minecraftVersion: String,

@@ -31,7 +31,10 @@ const projectDTO = (project, specification = null, latestGeneration = null) => (
         status: latestGeneration.status,
         currentStage: latestGeneration.currentStage,
         dimensions: latestGeneration.artifact?.dimensions || specification?.dimensions || null,
-        minecraftVersion: latestGeneration.artifact?.minecraftVersion || null
+        minecraftVersion: latestGeneration.artifact?.minecraftVersion || null,
+        downloadUrl: latestGeneration.artifact?.secureUrl || null,
+        fileName: latestGeneration.artifact?.filename || null,
+        fileSize: latestGeneration.artifact?.fileSize || null
     } : null,
     status: latestGeneration?.status || 'draft',
     createdAt: project.createdAt,
@@ -126,7 +129,7 @@ router.delete('/:projectId', async (req, res, next) => {
     }
 });
 
-// Download and regeneration are intentionally deferred.
+// Project DTOs expose the persisted Cloudinary download URL. Regeneration remains deferred.
 router.get('/:projectId/download', (req, res) => res.status(501).json({ success: false, message: 'Downloads are not implemented yet.' }));
 router.post('/:projectId/regenerate', (req, res) => res.status(501).json({ success: false, message: 'Regeneration is not implemented yet.' }));
 

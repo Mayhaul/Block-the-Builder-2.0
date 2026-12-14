@@ -3,10 +3,23 @@ import mongoose from 'mongoose';
 import Project from '../models/project.model.js';
 import Message from '../models/message.model.js';
 import BuildSpecification from '../models/specs.model.js';
+import crypto from 'node:crypto';
 
 const router = express.Router();
 
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+const requireInternalService = (req, res, next) => {
+    const expected = process.env.INTERNAL_SERVICE_KEY;
+    const supplied = req.get('x-internal-service-key');
+    if (!expected || !supplied) return res.status(503).json({ success: false, message: 'Internal service authentication is not configured.' });
+    const a = Buffer.from(expected);
+    const b = Buffer.from(supplied);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ success: false, message: 'Unauthorized internal service request.' });
+    next();
+};
+
+router.use(requireInternalService);
 
 // Fetch persisted conversation history and the current specification for the Chat Microservice.
 router.get('/conversations/:projectId', async (req, res, next) => {

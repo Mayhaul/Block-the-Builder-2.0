@@ -7,6 +7,8 @@ from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.prompts.systemprompt import SYSTEM_PROMPT
 from dotenv import load_dotenv
 import os
+import hmac
+from fastapi import Header
 from app.chains.chain import chain
 
 load_dotenv()
@@ -98,7 +100,10 @@ async def health_check():
 
 # Rebuild request-scoped context, invoke the LLM, and delegate persistence to Express.
 @app.post("/ms1/chat/{projectId}")
-async def chat(projectId: str, request: dict = Body(...)):
+async def chat(projectId: str, request: dict = Body(...), x_internal_service_key: str | None = Header(default=None)):
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     user_message = request.get("content")
     user_message_id = request.get("messageId")
 
@@ -119,12 +124,14 @@ async def chat(projectId: str, request: dict = Body(...)):
         f"{express_save_message_endpoint.rsplit('/', 1)[0]}/specifications"
     )
 
+    internal_headers = {"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")}
     context = [SystemMessage(content=SYSTEM_PROMPT)]
 
     async with httpx.AsyncClient(timeout=85.0) as client:
         try:
             response = await client.get(
-                f"{express_messages_endpoint.rstrip('/')}/{projectId}"
+                f"{express_messages_endpoint.rstrip('/')}/{projectId}",
+                headers=internal_headers
             )
             response.raise_for_status()
         except httpx.HTTPError as error:
@@ -228,7 +235,8 @@ async def chat(projectId: str, request: dict = Body(...)):
                     json={
                         "projectId": projectId,
                         "specification": specification
-                    }
+                    },
+                    headers=internal_headers
                 )
                 specification_response.raise_for_status()
                 specification_payload = specification_response.json()
@@ -264,7 +272,8 @@ async def chat(projectId: str, request: dict = Body(...)):
                     "projectId": projectId,
                     "content": result["content"].strip(),
                     "llmResponse": result
-                }
+                },
+                headers=internal_headers
             )
             save_response.raise_for_status()
             saved_message = save_response.json()
@@ -361,8 +370,11 @@ def _component_list_from_blueprint(blueprint: dict, specification: dict) -> list
 
 
 @app.post("/ms1/generate")
-async def generate_from_approved_blueprint(request: dict = Body(...)):
-    """Receive an approved design from Express and delegate spatial planning to MS2."""
+async def generate_from_approved_blueprint(request: dict = Body(...), x_internal_service_key: str | None = Header(default=None)):
+    """Receive an approved design from Express and delegate MS2 then MS3."""
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     project_id = request.get("projectId")
     specification = request.get("specification")
     blueprint = request.get("blueprint")
@@ -428,10 +440,11 @@ async def generate_from_approved_blueprint(request: dict = Body(...)):
         "design_context": {
             "designContext": design_context,
             "blueprint": blueprint,
-            "specification": specification,
         },
+        "specification": specification,
         "components": components,
         "global_constraints": global_constraints,
+        "materials": specification.get("materials", []) if isinstance(specification.get("materials"), list) else [],
     }
 
     try:
@@ -439,6 +452,7 @@ async def generate_from_approved_blueprint(request: dict = Body(...)):
             response = await client.post(
                 f"{geometry_service_url}/ms2/plan",
                 json=geometry_request,
+                headers={"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")},
             )
             response.raise_for_status()
             result = response.json()
@@ -458,8 +472,64 @@ async def generate_from_approved_blueprint(request: dict = Body(...)):
     if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
         raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
 
+    job_id = request.get("jobId")
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise HTTPException(status_code=400, detail="A generation job ID is required.")
+
+    generator_url = os.getenv("PYTHON_GENERATOR_URL", "http://localhost:8003").rstrip("/")
+    raw_materials = specification.get("materials") or []
+    default_material = "minecraft:stone"
+    if raw_materials and isinstance(raw_materials[0], str):
+        material = raw_materials[0].strip().lower().replace(" ", "_")
+        if material:
+            default_material = material if ":" in material else f"minecraft:{material}"
+
+    generation_request = {
+        "project_id": project_id,
+        "job_id": job_id,
+        "structure_name": str(specification.get("name") or specification.get("type") or "Minecraft structure"),
+        "structure_description": structure_description,
+        "plan": result["plan"],
+        "generation_settings": {
+            "dimensions": dimensions,
+            "complexity": specification.get("complexity", "Medium"),
+            "output_format": "schem",
+        },
+        "materials": {},
+        "default_material": default_material,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=480.0) as client:
+            generated = await client.post(
+                f"{generator_url}/ms3/generate",
+                json=generation_request,
+                headers={"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")},
+            )
+            generated.raise_for_status()
+            artifact_result = generated.json()
+    except httpx.HTTPStatusError as error:
+        logger.exception("Python Generator rejected spatial plan.")
+        raise HTTPException(status_code=502, detail=f"Python Generator returned HTTP {error.response.status_code}.") from error
+    except httpx.RequestError as error:
+        logger.exception("Could not reach Python Generator.")
+        raise HTTPException(status_code=502, detail="Could not reach the Python Generator Service. Check PYTHON_GENERATOR_URL.") from error
+
+    artifact = artifact_result.get("artifact") if isinstance(artifact_result, dict) else None
+    if not isinstance(artifact_result, dict) or artifact_result.get("success") is not True or artifact_result.get("generation_status") != "completed":
+        raise HTTPException(status_code=502, detail="Python Generator did not report a completed generation.")
+    if not isinstance(artifact, dict) or not artifact.get("secureUrl") or not artifact.get("publicId"):
+        raise HTTPException(status_code=502, detail="Python Generator returned an invalid Cloudinary artifact reference.")
+
     return {
         "success": True,
         "projectId": project_id,
-        "result": result,
+        "result": {
+            **result,
+            "artifact": artifact,
+            "generation": {
+                "success": True,
+                "job_id": job_id,
+            },
+        },
     }
