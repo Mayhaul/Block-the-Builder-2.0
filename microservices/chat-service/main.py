@@ -402,12 +402,13 @@ def _component_list_from_blueprint(blueprint: dict, specification: dict) -> list
         for key, value in dimensions.items():
             if key not in {"width", "height", "length", "radius", "diameter", "depth"}:
                 continue
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
                 raise HTTPException(
                     status_code=400,
                     detail=f"Invalid {key} for blueprint component '{component_id}'. Dimensions must be positive numbers."
                 )
-            normalized_dimensions[key] = value
+            if value > 0:
+                normalized_dimensions[key] = value
 
         components.append({
             "component_id": component_id,
