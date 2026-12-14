@@ -41,7 +41,9 @@ class GenerationRequest(StrictModel):
     project_id: str
     job_id: str
     structure_name: str
+    structure_description: str = ""
     plan: SpatialPlan
+    generation_settings: dict[str, Any] = Field(default_factory=dict)
     materials: dict[str, str] = Field(default_factory=dict)
     default_material: str = "minecraft:stone"
 
@@ -167,7 +169,7 @@ async def generate(request: GenerationRequest, x_internal_service_key: str | Non
                 payload = response.json()
             if not payload.get("success") or not isinstance(payload.get("artifact"), dict):
                 raise ValueError("Express returned an invalid artifact upload response.")
-            return GenerationResponse(success=True, project_id=request.project_id, job_id=request.job_id, artifact=payload["artifact"])
+            return GenerationResponse(success=True, project_id=request.project_id, job_id=request.job_id, artifact=payload["artifact"], generation_status="completed")
     except httpx.HTTPStatusError as error:
         logger.exception("Express upload failed for job %s", request.job_id)
         raise HTTPException(status_code=502, detail="Express could not store the generated schematic.") from error
