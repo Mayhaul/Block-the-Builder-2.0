@@ -25,10 +25,10 @@ class PlannedComponent(StrictModel):
     component_id: str
     component_name: str
     primitive_call: dict[str, Any]
-    material: str | None = None
     position: tuple[float, float, float]
-    relative_to: str | None = None
     placement_relation: str
+    material: str | None = None
+    relative_to: str | None = None
 
 
 class SpatialPlan(StrictModel):
@@ -54,6 +54,7 @@ class GenerationResponse(BaseModel):
     project_id: str
     job_id: str
     artifact: dict[str, Any]
+    generation_status: str = "completed"
 
 
 def _translated(point, offset):
