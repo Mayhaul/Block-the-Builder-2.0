@@ -441,6 +441,7 @@ async def generate_from_approved_blueprint(request: dict = Body(...), x_internal
         },
         "components": components,
         "global_constraints": global_constraints,
+        "materials": specification.get("materials", []) if isinstance(specification.get("materials"), list) else [],
     }
 
     try:
