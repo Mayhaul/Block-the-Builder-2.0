@@ -89,6 +89,8 @@ router.post('/schematic', requireInternalService, receiveSchematic, async (req, 
             fileType: 'schem',
             fileSize: response.data.bytes || req.file.size,
             format: response.data.format || 'schem',
+            structureName: uploadMetadata.structureName || undefined,
+            structureDescription: uploadMetadata.structureDescription || undefined,
             dimensions: uploadMetadata.generationSettings?.dimensions || undefined,
             minecraftVersion: uploadMetadata.generationSettings?.minecraftVersion || undefined
         };
