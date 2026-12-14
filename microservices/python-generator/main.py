@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -164,7 +165,7 @@ async def generate(request: GenerationRequest, x_internal_service_key: str | Non
                         data={
                             "projectId": request.project_id,
                             "jobId": request.job_id,
-                            "metadata": __import__("json").dumps({
+                            "metadata": json.dumps({
                                 "structureName": request.structure_name,
                                 "structureDescription": request.structure_description,
                                 "generationSettings": request.generation_settings,
