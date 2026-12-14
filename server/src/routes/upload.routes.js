@@ -27,12 +27,12 @@ const requireInternalService = (req, res, next) => {
     next();
 };
 
-const cloudinarySignature = (params, secret) => {
+const receiveSchematic = (req, res, next) => upload.single('file')(req, res, (error) => {\n    if (error) { error.status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400; return next(error); }\n    next();\n});\n\nconst cloudinarySignature = (params, secret) => {
     const payload = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join('&');
     return crypto.createHash('sha1').update(payload + secret).digest('hex');
 };
 
-router.post('/schematic', requireInternalService, upload.single('file'), async (req, res, next) => {
+router.post('/schematic', requireInternalService, receiveSchematic, async (req, res, next) => {
     try {
         if (!req.file) return res.status(400).json({ success: false, message: 'A schematic file is required.' });
         const { jobId, projectId } = req.body;
