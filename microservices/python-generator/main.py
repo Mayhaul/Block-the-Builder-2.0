@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 load_dotenv()
@@ -85,7 +85,7 @@ def _make_shape(Shape, call: dict, offset):
         return Shape.pyramid(*base, (max(xs)-min(xs))/2, (max(zs)-min(zs))/2, f("height"), 0, 1, 0)
     if primitive == "polygon_prism":
         import json
-        points = [[float(v[0]), float(v[1])] for v in call["points"]]
+        points = [[float(v[0]) + float(offset[0]), float(v[1]) + float(offset[2])] for v in call["points"]]
         return Shape.polygon_prism(json.dumps(points), int(offset[1]), int(offset[1] + f("height")))
     if primitive == "torus":
         return Shape.torus(*(p("center") if "center" in call else list(offset)), f("ring_radius"), f("tube_radius"), *call.get("axis", [0, 1, 0]))
@@ -94,11 +94,11 @@ def _make_shape(Shape, call: dict, offset):
     if primitive == "bezier":
         import json
         points = [_translated(v, offset) for v in call["points"]]
-        return Shape.bezier(json.dumps(points), f("thickness"), int(call.get("resolution", 32)))
+        return Shape.bezier(points, f("thickness"), int(call.get("resolution", 32)))
     if primitive == "tube_along":
         from nucleation import Curve3D
         points = [_translated(v, offset) for v in call["points"]]
-        curve = Curve3D.from_points(points)
+        curve = Curve3D.from_points(points, False)
         return Shape.tube_along(curve, f("radius"))
     if primitive == "disk":
         return Shape.disk(*(p("center") if "center" in call else list(offset)), f("radius"), *call.get("normal", [0, 1, 0]), f("thickness"))
@@ -136,7 +136,11 @@ async def health():
 
 
 @app.post("/ms3/generate", response_model=GenerationResponse)
-async def generate(request: GenerationRequest):
+async def generate(request: GenerationRequest, x_internal_service_key: str | None = Header(default=None)):
+    import hmac
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     upload_url = os.getenv("EXPRESS_UPLOAD_URL", "http://localhost:8080/internal/uploads/schematic")
     service_key = os.getenv("INTERNAL_SERVICE_KEY")
     if not service_key:
