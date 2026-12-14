@@ -46,6 +46,15 @@ router.post('/schematic', requireInternalService, receiveSchematic, async (req, 
         const { jobId, projectId } = req.body;
         if (!jobId || !projectId) return res.status(400).json({ success: false, message: 'jobId and projectId are required.' });
 
+        let uploadMetadata = {};
+        if (req.body.metadata) {
+            try {
+                uploadMetadata = JSON.parse(req.body.metadata);
+            } catch {
+                return res.status(400).json({ success: false, message: 'Upload metadata must be valid JSON.' });
+            }
+        }
+
         const job = await GenerationJob.findOne({ _id: jobId, projectId });
         if (!job) return res.status(404).json({ success: false, message: 'Generation job not found.' });
 
@@ -79,7 +88,9 @@ router.post('/schematic', requireInternalService, receiveSchematic, async (req, 
             filename: req.file.originalname,
             fileType: 'schem',
             fileSize: response.data.bytes || req.file.size,
-            format: response.data.format || 'schem'
+            format: response.data.format || 'schem',
+            dimensions: uploadMetadata.generationSettings?.dimensions || undefined,
+            minecraftVersion: uploadMetadata.generationSettings?.minecraftVersion || undefined
         };
         job.artifact = { ...(job.artifact?.toObject?.() || job.artifact || {}), ...artifact };
         job.stages.upload.status = 'completed';
