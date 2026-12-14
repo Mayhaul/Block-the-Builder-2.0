@@ -20,8 +20,8 @@ export const normalizeProject = (p) => {
     // Project._id also identifies its chat.
     projectId: p.projectId || id || null,
     downloadUrl: p.downloadUrl || p.file?.url || p.latestGeneration?.artifact?.secureUrl || null,
-    fileName: p.file?.name || p.latestGeneration?.artifact?.filename || null,
-    fileSize: p.file?.size || p.latestGeneration?.artifact?.fileSize || null,
+    fileName: p.fileName || p.file?.name || p.latestGeneration?.artifact?.filename || null,
+    fileSize: p.fileSize || p.file?.size || p.latestGeneration?.artifact?.fileSize || null,
   };
 };
 
