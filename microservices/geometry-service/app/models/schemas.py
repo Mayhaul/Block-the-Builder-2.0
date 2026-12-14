@@ -75,7 +75,6 @@ class PolygonPrismArgs(StrictModel):
     primitive: Literal["polygon_prism"]
     points: list[Point2] = Field(min_length=3)
     height: float = Field(gt=0)
-    axis: Vector3 = (0, 1, 0)
 
 
 class TorusArgs(StrictModel):
@@ -96,7 +95,6 @@ class LineArgs(StrictModel):
 class BezierArgs(StrictModel):
     primitive: Literal["bezier"]
     points: list[Vector3] = Field(min_length=2)
-    closed: bool = False
     thickness: float = Field(default=1, gt=0)
     resolution: int = Field(default=32, ge=2, le=512)
 
