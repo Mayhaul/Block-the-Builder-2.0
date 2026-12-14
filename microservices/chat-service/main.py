@@ -214,6 +214,39 @@ async def chat(projectId: str, request: dict = Body(...), x_internal_service_key
         ):
             raise HTTPException(status_code=502, detail="The LLM returned an invalid response.")
 
+        if result.get("responseType") == "blueprint_ready":
+            blueprint = result.get("blueprint")
+            blueprint_components = blueprint.get("components") if isinstance(blueprint, dict) else None
+            if not isinstance(blueprint_components, list) or not blueprint_components:
+                raise HTTPException(
+                    status_code=502,
+                    detail="The model marked the design ready but returned no architectural components."
+                )
+
+            seen_component_ids = set()
+            for index, component in enumerate(blueprint_components, start=1):
+                if not isinstance(component, dict):
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Blueprint component {index} must be a detailed object."
+                    )
+                required_fields = ("component_id", "component_name", "description", "geometry")
+                if any(
+                    not isinstance(component.get(field), str) or not component[field].strip()
+                    for field in required_fields
+                ):
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"Blueprint component {index} is missing required architectural fields."
+                    )
+                component_id = component["component_id"].strip()
+                if component_id in seen_component_ids:
+                    raise HTTPException(
+                        status_code=502,
+                        detail=f"The model returned duplicate blueprint component ID '{component_id}'."
+                    )
+                seen_component_ids.add(component_id)
+
         saved_specification = None
         if result.get("specificationUpdated") is True:
             specification = result.get("specification")
