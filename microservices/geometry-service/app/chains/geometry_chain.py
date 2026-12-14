@@ -5,7 +5,7 @@ from langchain_core.prompts import PromptTemplate
 
 from app.models.llm import model
 from app.models.schemas import GeometryPlanRequest, SpatialPlan
-from app.vectorstore.store import get_relevant_tools
+from app.vectorstore.store import get_vector_store
 
 
 parser = PydanticOutputParser(pydantic_object=SpatialPlan)
@@ -57,6 +57,7 @@ raw_chain = prompt | model | StrOutputParser()
 
 async def generate_spatial_plan(request: GeometryPlanRequest) -> SpatialPlan:
     component_documents: list[list[str]] = []
+    vector_store = get_vector_store()
     for component in request.components:
         query = " ".join(
             filter(None, [
@@ -67,7 +68,10 @@ async def generate_spatial_plan(request: GeometryPlanRequest) -> SpatialPlan:
                 "Nucleation Minecraft geometry primitive shape API",
             ])
         )
-        component_documents.append(get_relevant_tools(query, k=3))
+        component_documents.append([
+            document.page_content
+            for document in vector_store.similarity_search(query, k=3)
+        ])
 
     # Round-robin the ranked results so every architectural component gets
     # relevant API context before any one component consumes the prompt budget.
