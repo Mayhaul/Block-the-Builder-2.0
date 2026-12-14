@@ -66,9 +66,9 @@ def _make_shape(Shape, call: dict, offset):
     if primitive == "sphere":
         return Shape.sphere(*(p("center") if "center" in call else list(offset)), f("radius"))
     if primitive == "cuboid":
-        return Shape.cuboid(*p("min"), *p("max"))
+        return Shape.cuboid(*[int(round(v)) for v in p("min")], *[int(round(v)) for v in p("max")])
     if primitive == "ellipsoid":
-        return Shape.ellipsoid(*(p("center") if "center" in call else list(offset)), *[float(v) for v in call["radii"]])
+        return Shape.ellipsoid(*[int(round(v)) for v in (p("center") if "center" in call else list(offset))], *[float(v) for v in call["radii"]])
     if primitive == "cylinder":
         return Shape.cylinder(*(p("base_center") if "base_center" in call else list(offset)), *call.get("axis", [0, 1, 0]), f("radius"), f("height"))
     if primitive == "cylinder_between":
@@ -86,7 +86,7 @@ def _make_shape(Shape, call: dict, offset):
     if primitive == "polygon_prism":
         import json
         points = [[float(v[0]) + float(offset[0]), float(v[1]) + float(offset[2])] for v in call["points"]]
-        return Shape.polygon_prism(json.dumps(points), int(offset[1]), int(offset[1] + f("height")))
+        return Shape.polygon_prism(json.dumps(points), int(round(offset[1])), int(round(offset[1] + f("height"))))
     if primitive == "torus":
         return Shape.torus(*(p("center") if "center" in call else list(offset)), f("ring_radius"), f("tube_radius"), *call.get("axis", [0, 1, 0]))
     if primitive == "line":
