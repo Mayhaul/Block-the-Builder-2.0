@@ -232,7 +232,8 @@ async def chat(projectId: str, request: dict = Body(...)):
                     json={
                         "projectId": projectId,
                         "specification": specification
-                    }
+                    },
+                    headers=internal_headers
                 )
                 specification_response.raise_for_status()
                 specification_payload = specification_response.json()
