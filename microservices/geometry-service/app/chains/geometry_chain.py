@@ -56,11 +56,7 @@ raw_chain = prompt | model | StrOutputParser()
 
 
 async def generate_spatial_plan(request: GeometryPlanRequest) -> SpatialPlan:
-    planned_docs: list[str] = []
-    seen_docs: set[str] = set()
-
-    # Retrieve per component rather than embedding the entire structure into one
-    # query. This prevents one broad result from dominating every component.
+    component_documents: list[list[str]] = []
     for component in request.components:
         query = " ".join(
             filter(None, [
@@ -71,10 +67,19 @@ async def generate_spatial_plan(request: GeometryPlanRequest) -> SpatialPlan:
                 "Nucleation Minecraft geometry primitive shape API",
             ])
         )
-        for document in get_relevant_tools(query, k=3):
-            if document not in seen_docs:
-                seen_docs.add(document)
-                planned_docs.append(document)
+        component_documents.append(get_relevant_tools(query, k=3))
+
+    # Round-robin the ranked results so every architectural component gets
+    # relevant API context before any one component consumes the prompt budget.
+    planned_docs: list[str] = []
+    seen_docs: set[str] = set()
+    for rank in range(3):
+        for documents in component_documents:
+            if rank < len(documents):
+                document = documents[rank]
+                if document not in seen_docs and len(planned_docs) < 18:
+                    seen_docs.add(document)
+                    planned_docs.append(document)
 
     if not planned_docs:
         raise ValueError("No Nucleation tool documentation was retrieved.")
