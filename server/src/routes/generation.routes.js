@@ -78,7 +78,6 @@ router.post('/', async (req, res, next) => {
             while (usedComponentIds.has(candidate)) {
                 candidate = `${base}-${suffix++}`;
             }
-            usedComponentIds.add(candidate);
             return candidate;
         };
 
