@@ -116,6 +116,7 @@ router.post('/', async (req, res, next) => {
             `${chatServiceUrl}/ms1/generate`,
             {
                 projectId: project._id.toString(),
+                jobId: job._id.toString(),
                 specification: specification.toObject(),
                 designContext: llmResponse.designContext || {
                     designSummary: specification.instructions || `${specification.style || 'Custom'} ${specification.type || 'Minecraft structure'}`,
@@ -124,34 +125,30 @@ router.post('/', async (req, res, next) => {
                 },
                 blueprint
             },
-            { timeout: 240000 }
+            { timeout: 600000, headers: process.env.INTERNAL_SERVICE_KEY ? { 'x-internal-service-key': process.env.INTERNAL_SERVICE_KEY } : {} }
         );
 
         const result = handoff.data?.result;
-        if (!result || typeof result !== 'object' || !result.plan) {
+        if (!result || typeof result !== 'object' || !result.plan || !result.artifact) {
             throw new Error('Chat Service returned an invalid geometry planning response.');
         }
 
         job.spatialPlan = result.plan;
-        job.evaluation = result.evaluation || null;
+        job.evaluation = null;
+        job.artifact = { ...(job.artifact?.toObject?.() || job.artifact || {}), ...result.artifact };
         job.retrievedPrimitiveIds = Array.isArray(result.retrieved_primitive_ids)
             ? result.retrieved_primitive_ids
             : [];
-        job.stages.geometry.status = result.approved ? 'completed' : 'failed';
+        job.stages.geometry.status = 'completed';
         job.stages.geometry.completedAt = new Date();
 
-        if (result.approved) {
-            // MS2 has completed spatial planning only. Schematic generation/upload remain pending.
-            job.status = 'awaiting_generation';
-            job.currentStage = 'generation';
-        } else {
-            job.status = 'failed';
-            job.currentStage = 'geometry';
-            job.error = {
-                message: result.evaluation?.feedback || 'The spatial plan needs revision.',
-                stage: 'geometry'
-            };
-        }
+        job.stages.generation.status = 'completed';
+        job.stages.generation.completedAt = new Date();
+        job.stages.upload.status = 'completed';
+        job.stages.upload.completedAt = new Date();
+        job.status = 'completed';
+        job.currentStage = 'completed';
+        job.completedAt = new Date();
 
         await job.save();
         return res.status(200).json({ success: true, job });
@@ -159,8 +156,8 @@ router.post('/', async (req, res, next) => {
         if (job) {
             job.status = 'failed';
             job.error = {
-                message: error.response?.data?.detail || error.response?.data?.message || error.message || 'Geometry planning failed.',
-                stage: 'geometry'
+                message: error.response?.data?.detail || error.response?.data?.message || error.message || 'Generation pipeline failed.',
+                stage: job.currentStage || 'geometry'
             };
             job.stages.geometry.status = 'failed';
             job.stages.geometry.completedAt = new Date();
