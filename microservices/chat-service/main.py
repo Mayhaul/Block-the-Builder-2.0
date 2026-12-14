@@ -121,12 +121,14 @@ async def chat(projectId: str, request: dict = Body(...)):
         f"{express_save_message_endpoint.rsplit('/', 1)[0]}/specifications"
     )
 
+    internal_headers = {"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")}
     context = [SystemMessage(content=SYSTEM_PROMPT)]
 
     async with httpx.AsyncClient(timeout=85.0) as client:
         try:
             response = await client.get(
-                f"{express_messages_endpoint.rstrip('/')}/{projectId}"
+                f"{express_messages_endpoint.rstrip('/')}/{projectId}",
+                headers=internal_headers
             )
             response.raise_for_status()
         except httpx.HTTPError as error:
@@ -266,7 +268,8 @@ async def chat(projectId: str, request: dict = Body(...)):
                     "projectId": projectId,
                     "content": result["content"].strip(),
                     "llmResponse": result
-                }
+                },
+                headers=internal_headers
             )
             save_response.raise_for_status()
             saved_message = save_response.json()
@@ -444,6 +447,7 @@ async def generate_from_approved_blueprint(request: dict = Body(...), x_internal
             response = await client.post(
                 f"{geometry_service_url}/ms2/plan",
                 json=geometry_request,
+                headers={"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")},
             )
             response.raise_for_status()
             result = response.json()
@@ -459,9 +463,6 @@ async def generate_from_approved_blueprint(request: dict = Body(...), x_internal
             status_code=502,
             detail="Could not reach the Geometry Microservice. Check GEOMETRY_SERVICE_URL."
         ) from error
-
-    if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
-        raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
 
     if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
         raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
