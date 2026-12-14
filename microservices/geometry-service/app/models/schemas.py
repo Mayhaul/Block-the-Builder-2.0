@@ -8,7 +8,7 @@ Point2 = tuple[float, float]
 
 
 class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
 
 class SphereArgs(StrictModel):
@@ -194,6 +194,27 @@ class SpatialPlan(StrictModel):
     )
     components: list[PlannedComponent] = Field(min_length=1)
     global_notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_component_plan(self):
+        component_ids = [component.component_id for component in self.components]
+        if len(component_ids) != len(set(component_ids)):
+            raise ValueError("Spatial plan cannot contain duplicate component IDs.")
+
+        known_ids = set(component_ids)
+        for component in self.components:
+            if component.relative_to is not None and component.relative_to not in known_ids:
+                raise ValueError(
+                    f"Component '{component.component_id}' references unknown relative_to "
+                    f"component '{component.relative_to}'."
+                )
+            if not component.component_name.strip():
+                raise ValueError("Every planned component must have a name.")
+            if not component.placement_relation.strip():
+                raise ValueError(
+                    f"Component '{component.component_id}' must describe its placement relation."
+                )
+        return self
 
 
 class GeometryPlanResponse(StrictModel):

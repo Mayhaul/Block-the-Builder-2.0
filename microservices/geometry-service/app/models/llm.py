@@ -11,6 +11,6 @@ load_dotenv(SERVICE_ROOT / ".env")
 model = ChatGroq(
     model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
     temperature=0,
-    max_tokens=8192,
+    max_tokens=4096,
     model_kwargs={"include_reasoning": False},
 )
