@@ -100,7 +100,10 @@ async def health_check():
 
 # Rebuild request-scoped context, invoke the LLM, and delegate persistence to Express.
 @app.post("/ms1/chat/{projectId}")
-async def chat(projectId: str, request: dict = Body(...)):
+async def chat(projectId: str, request: dict = Body(...), x_internal_service_key: str | None = Header(default=None)):
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     user_message = request.get("content")
     user_message_id = request.get("messageId")
 
