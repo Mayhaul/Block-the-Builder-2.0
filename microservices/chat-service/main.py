@@ -458,8 +458,59 @@ async def generate_from_approved_blueprint(request: dict = Body(...)):
     if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
         raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
 
+    if not isinstance(result, dict) or not isinstance(result.get("plan"), dict):
+        raise HTTPException(status_code=502, detail="Geometry service returned an invalid spatial plan.")
+
+    job_id = request.get("jobId")
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise HTTPException(status_code=400, detail="A generation job ID is required.")
+
+    generator_url = os.getenv("PYTHON_GENERATOR_URL", "http://localhost:8003").rstrip("/")
+    raw_materials = specification.get("materials") or []
+    default_material = "minecraft:stone"
+    if raw_materials and isinstance(raw_materials[0], str):
+        material = raw_materials[0].strip().lower().replace(" ", "_")
+        if material:
+            default_material = material if ":" in material else f"minecraft:{material}"
+
+    generation_request = {
+        "project_id": project_id,
+        "job_id": job_id,
+        "structure_name": str(specification.get("name") or specification.get("type") or "Minecraft structure"),
+        "plan": result["plan"],
+        "materials": {},
+        "default_material": default_material,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=480.0) as client:
+            generated = await client.post(
+                f"{generator_url}/ms3/generate",
+                json=generation_request,
+                headers={"x-internal-service-key": os.getenv("INTERNAL_SERVICE_KEY", "")},
+            )
+            generated.raise_for_status()
+            artifact_result = generated.json()
+    except httpx.HTTPStatusError as error:
+        logger.exception("Python Generator rejected spatial plan.")
+        raise HTTPException(status_code=502, detail=f"Python Generator returned HTTP {error.response.status_code}.") from error
+    except httpx.RequestError as error:
+        logger.exception("Could not reach Python Generator.")
+        raise HTTPException(status_code=502, detail="Could not reach the Python Generator Service. Check PYTHON_GENERATOR_URL.") from error
+
+    artifact = artifact_result.get("artifact") if isinstance(artifact_result, dict) else None
+    if not isinstance(artifact, dict) or not artifact.get("secureUrl") or not artifact.get("publicId"):
+        raise HTTPException(status_code=502, detail="Python Generator returned an invalid Cloudinary artifact reference.")
+
     return {
         "success": True,
         "projectId": project_id,
-        "result": result,
+        "result": {
+            **result,
+            "artifact": artifact,
+            "generation": {
+                "success": True,
+                "job_id": job_id,
+            },
+        },
     }
