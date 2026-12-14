@@ -125,7 +125,7 @@ router.post('/', async (req, res, next) => {
                 },
                 blueprint
             },
-            { timeout: 600000, headers: process.env.INTERNAL_SERVICE_KEY ? { 'x-internal-service-key': process.env.INTERNAL_SERVICE_KEY } : {} }
+            { timeout: 780000, headers: process.env.INTERNAL_SERVICE_KEY ? { 'x-internal-service-key': process.env.INTERNAL_SERVICE_KEY } : {} }
         );
 
         const result = handoff.data?.result;
