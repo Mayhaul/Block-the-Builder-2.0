@@ -513,6 +513,8 @@ async def generate_from_approved_blueprint(request: dict = Body(...), x_internal
         raise HTTPException(status_code=502, detail="Could not reach the Python Generator Service. Check PYTHON_GENERATOR_URL.") from error
 
     artifact = artifact_result.get("artifact") if isinstance(artifact_result, dict) else None
+    if not isinstance(artifact_result, dict) or artifact_result.get("success") is not True or artifact_result.get("generation_status") != "completed":
+        raise HTTPException(status_code=502, detail="Python Generator did not report a completed generation.")
     if not isinstance(artifact, dict) or not artifact.get("secureUrl") or not artifact.get("publicId"):
         raise HTTPException(status_code=502, detail="Python Generator returned an invalid Cloudinary artifact reference.")
 
