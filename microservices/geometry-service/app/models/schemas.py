@@ -167,6 +167,7 @@ class GeometryPlanRequest(StrictModel):
     structure_name: str = "Minecraft structure"
     structure_description: str
     design_context: dict | str = Field(default_factory=dict)
+    specification: dict = Field(default_factory=dict)
     components: list[ComponentInput] = Field(min_length=1)
     global_constraints: list[str] = Field(default_factory=list)
     materials: list[str] = Field(default_factory=list)
