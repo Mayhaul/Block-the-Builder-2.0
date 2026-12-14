@@ -73,7 +73,7 @@ export const generationService = {
   async start({ projectId, specification }) {
     // The synchronous hierarchy includes MS2 planning, MS3 generation, and Cloudinary upload.
     // Keep the request open for the full generation handoff.
-    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification }, { timeout: 660000 });
+    const { data } = await api.post(ENDPOINTS.generation.start, { projectId, specification }, { timeout: 840000 });
     return normalizeJob(data.job || data);
   },
 
