@@ -19,7 +19,7 @@ LATEST USER QUERY:
 Return ONLY one valid JSON object with exactly these top-level fields:
 {{
   "content": "User-facing response",
-  "responseType": "conversation | clarification | suggestion | blueprint_ready",
+  "responseType": "conversation",
   "intent": "Concise user intent",
   "requiresClarification": false,
   "clarifyingQuestions": [],
