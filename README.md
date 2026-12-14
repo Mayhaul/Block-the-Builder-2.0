@@ -2,7 +2,7 @@
 
 > Design Minecraft structures through an AI architectural assistant. Describe what you want to build, refine the design through conversation, and work toward a structured build specification and an eventually generated Minecraft schematic.
 
-**Block the Builder 2.0 (BTB)** is being developed as an AI-powered Minecraft structure design and generation platform. The current implementation focuses on the application foundation, project and conversation management, and the first AI chat workflow. Geometry planning, schematic generation, artifact storage, and the complete specifications experience are still under development.
+**Block the Builder 2.0 (BTB)** is being developed as an AI-powered Minecraft structure design and generation platform. The application includes project and conversation management, AI-assisted specifications, retrieval-grounded geometry planning, Nucleation schematic generation, and Express-owned Cloudinary artifact storage. The generation pipeline is implemented as MS1 → MS2 → MS3.
 
 ## Current progress
 
@@ -12,7 +12,11 @@
 - User authentication using Passport Local and session-based authentication.
 - Project creation, listing, retrieval, and soft deletion.
 - Project-scoped conversations with persisted user and assistant messages.
-- FastAPI chat microservice using LangChain and Groq.
+- FastAPI chat microservice using LangChain and Groq
+- Single-model geometry microservice using Chroma retrieval, local embeddings, and Pydantic output validation
+- Python Generator microservice mapping validated plans to the current Nucleation Shape API
+- Express Multer upload endpoint with signed Cloudinary upload and generation-job artifact persistence
+- Hierarchical MS1 → MS2 → MS3 generation handoff.
 - Structured JSON responses from the LLM, including conversational content, intent, clarification state, design context, and a blueprint field.
 - Request-scoped conversation context reconstructed from persisted messages.
 - Express-owned persistence for assistant messages and structured LLM output.
@@ -60,9 +64,9 @@ BTB uses a **hierarchical microservices architecture**. The React client communi
 | Database | MongoDB, Mongoose | Users, projects, messages, specifications, generation jobs | Core models and persistence implemented |
 | Chat service | Python, FastAPI, LangChain | Build conversation context, invoke the LLM, return structured output | Initial workflow implemented |
 | LLM provider | Groq | Low-latency inference for the chat assistant | Integrated |
-| Geometry service | Planned: Python, FastAPI, LangChain | Decompose a blueprint into components, coordinates, and construction primitives | Planned |
-| Builder service | Planned: Python | Execute construction instructions and produce schematic artifacts | Planned |
-| Artifact storage | Planned cloud object storage | Store generated schematic files and expose storage references | Planned |
+| Geometry service | Python, FastAPI, LangChain, Chroma | Assign Nucleation primitives and spatially place components | Implemented |
+| Python Generator | Python, FastAPI, Nucleation | Generate and export `.schem` artifacts from the MS2 plan | Implemented |
+| Artifact storage | Express, Multer, Cloudinary | Validate, upload, and persist schematic artifact references | Implemented |
 
 ### Message lifecycle
 
@@ -308,10 +312,10 @@ The assistant's `content` is stored as the message body. The complete structured
 ## Development notes
 
 - The project is under active development. API contracts and service boundaries may evolve.
-- The current chat flow is implemented; geometry planning and schematic generation are not yet complete.
+- The chat and generation flows are separate: chat persists user/assistant messages and specifications; approving generation starts the MS1 → MS2 → MS3 pipeline.
 - RAG-related dependencies are present, but retrieval is not yet wired into the chat workflow.
 - Do not commit `.env` files, API keys, session secrets, or database credentials.
-- The server package currently does not define an automated test suite.
+- The server package currently does not define an automated test suite. The full external-service pipeline still needs local end-to-end verification with credentials configured.
 
 ## Documentation
 
