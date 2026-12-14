@@ -41,8 +41,8 @@ class GenerationRequest(StrictModel):
     project_id: str
     job_id: str
     structure_name: str
-    structure_description: str = ""
     plan: SpatialPlan
+    structure_description: str = ""
     generation_settings: dict[str, Any] = Field(default_factory=dict)
     materials: dict[str, str] = Field(default_factory=dict)
     default_material: str = "minecraft:stone"
@@ -161,7 +161,15 @@ async def generate(request: GenerationRequest, x_internal_service_key: str | Non
                 with output_path.open("rb") as file:
                     response = await client.post(
                         upload_url,
-                        data={"projectId": request.project_id, "jobId": request.job_id},
+                        data={
+                            "projectId": request.project_id,
+                            "jobId": request.job_id,
+                            "metadata": __import__("json").dumps({
+                                "structureName": request.structure_name,
+                                "structureDescription": request.structure_description,
+                                "generationSettings": request.generation_settings,
+                            }),
+                        },
                         files={"file": (output_path.name, file, "application/octet-stream")},
                         headers={"x-internal-service-key": service_key},
                     )
