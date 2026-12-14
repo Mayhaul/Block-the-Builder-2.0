@@ -216,7 +216,7 @@ Activate the environment:
 
 ```powershell
 # Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
 ```bash
@@ -262,7 +262,7 @@ Activate the virtual environment and install dependencies:
 
 ```powershell
 # Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
 ```bash
@@ -305,7 +305,7 @@ Activate the environment, then install dependencies:
 
 ```powershell
 # Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
 ```bash
