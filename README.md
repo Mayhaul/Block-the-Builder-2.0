@@ -24,43 +24,21 @@ Design Minecraft structures through an AI architectural assistant. Refine a spec
 - Mongoose post middleware to remove a project's chat messages when that project is soft-deleted.
 
 ### In progress / planned
-- Complete Specifications section and its frontend editing experience.
-- Blueprint approval and handoff into the generation workflow.
-- Geometry microservice for component placement and primitive planning.
-- Builder/generator service for creating Minecraft schematic files.
-- Cloud artifact storage and download flow.
-- Self-evaluation and correction loops for generated designs.
-- Retrieval-augmented generation (RAG) using existing Minecraft designs and references.
-- Production hardening, internal-service authentication, automated tests, and deployment configuration.
+- End-to-end runtime verification with live Groq, MongoDB, Nucleation, and Cloudinary credentials.
+- Production hardening and automated tests.
+- RAG over existing Minecraft design references in the chat workflow.
 
-The repository contains early scaffolding and models for parts of the future generation pipeline. Their presence does not mean the full pipeline is operational yet.
+MS2 intentionally uses one LLM and has no evaluator, scoring, or retry loop. The generation pipeline code is implemented, but live end-to-end operation still requires local configuration and testing.
 
 ## Architecture
 
 BTB uses a **hierarchical microservices architecture**. The React client communicates with the Express application server. Express owns user-facing APIs, authentication, authorization, and database persistence. It delegates AI-specific work to Python services over HTTP/JSON.
 
-```text
-                         React Client
-                              |
-                              | HTTP / JSON
-                              v
-                     Express Application
-                      /       |        \
-                     /        |         \
-                MongoDB   MS1 Chat Service
-                           FastAPI + LangChain
-                              |
-                              v
-                         MS2 Geometry Service
-                         FastAPI + Chroma + Groq
-                              |
-                              v
-                         MS3 Python Generator
-                         FastAPI + Nucleation
-                              |
-                              v
-                    Express Multer → Cloudinary
-```
+```texttext
+React -> Express -> MS1 Chat Service -> MS2 Geometry Service -> MS3 Python Generator
+  ^                                                               |
+  |                                                               v
+  +---------------- Express / Multer / Cloudinary <----------------+```
 
 ### Service responsibilities
 
