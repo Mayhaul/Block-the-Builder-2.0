@@ -169,11 +169,13 @@ class GeometryPlanRequest(StrictModel):
     design_context: dict | str = Field(default_factory=dict)
     components: list[ComponentInput] = Field(min_length=1)
     global_constraints: list[str] = Field(default_factory=list)
+    materials: list[str] = Field(default_factory=list)
 
 
 class PlannedComponent(StrictModel):
     component_id: str
     component_name: str
+    material: str | None = None
     primitive_call: PrimitiveCall
     # Translation of the primitive's local coordinates into structure coordinates.
     position: Vector3
