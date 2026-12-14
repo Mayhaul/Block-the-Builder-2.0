@@ -27,7 +27,15 @@ const requireInternalService = (req, res, next) => {
     next();
 };
 
-const receiveSchematic = (req, res, next) => upload.single('file')(req, res, (error) => {\n    if (error) { error.status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400; return next(error); }\n    next();\n});\n\nconst cloudinarySignature = (params, secret) => {
+const receiveSchematic = (req, res, next) => upload.single('file')(req, res, (error) => {
+    if (error) {
+        error.status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        return next(error);
+    }
+    next();
+});
+
+const cloudinarySignature = (params, secret) => {
     const payload = Object.keys(params).sort().map((key) => `${key}=${params[key]}`).join('&');
     return crypto.createHash('sha1').update(payload + secret).digest('hex');
 };
@@ -61,11 +69,8 @@ router.post('/schematic', requireInternalService, receiveSchematic, async (req, 
         const response = await axios.post(
             `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/raw/upload`,
             form,
-            { headers: form.getHeaders ? form.getHeaders() : undefined, timeout: 90000, maxBodyLength: Infinity, maxContentLength: Infinity }
-        ).catch(async (error) => {
-            // Native FormData is supported by modern Node; Axios uses its generated multipart headers.
-            throw error;
-        });
+            { timeout: 90000, maxBodyLength: Infinity, maxContentLength: Infinity }
+        );
 
         const artifact = {
             storageKey: response.data.public_id,
