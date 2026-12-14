@@ -6,7 +6,7 @@ export const STAGES = [
   { key: 'understanding', title: 'Understanding the prompt', hint: 'The AI reads your request.', owner: 'chat' },
   { key: 'specification', title: 'Generating structure specifications', hint: 'A structured blueprint is drafted for review.', owner: 'chat' },
   { key: 'geometry', title: 'Planning component geometry', hint: 'MS2 places components and selects grounded Nucleation primitives.', owner: 'backend' },
-  { key: 'structure', title: 'Generating Minecraft structure', hint: 'The spatial plan is ready; schematic generation is the next stage.', owner: 'backend' },
+  { key: 'structure', title: 'Generating Minecraft structure', hint: 'MS3 turns the spatial plan into a Minecraft schematic.', owner: 'backend' },
   { key: 'upload', title: 'Uploading generated file to cloud storage', hint: 'The schematic is stored securely.', owner: 'backend' },
   { key: 'completed', title: 'Generation completed', hint: 'Your schematic is ready to download.', owner: 'backend' },
 ];
