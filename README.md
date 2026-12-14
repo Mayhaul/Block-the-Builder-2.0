@@ -34,11 +34,12 @@ MS2 intentionally uses one LLM and has no evaluator, scoring, or retry loop. The
 
 BTB uses a **hierarchical microservices architecture**. The React client communicates with the Express application server. Express owns user-facing APIs, authentication, authorization, and database persistence. It delegates AI-specific work to Python services over HTTP/JSON.
 
-```texttext
+```text
 React -> Express -> MS1 Chat Service -> MS2 Geometry Service -> MS3 Python Generator
   ^                                                               |
   |                                                               v
-  +---------------- Express / Multer / Cloudinary <----------------+```
+  +---------------- Express / Multer / Cloudinary <----------------+
+```
 
 ### Service responsibilities
 
@@ -224,7 +225,7 @@ Run FastAPI:
 uvicorn main:app --reload --host 0.0.0.0 --port 8001
 ```
 
-The chat service exposes a health endpoint at `GET http://localhost:8001/health`.
+The chat service exposes a health endpoint at `GET http://localhost:8001/health`. Configure the same INTERNAL_SERVICE_KEY used by Express in this service's .env file.
 
 ### 4. Configure and run the frontend
 
@@ -251,7 +252,7 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-> Start MongoDB, Express, and the chat service before using AI chat. The frontend is configured to call Express, not the Python microservice directly.
+> Start MongoDB, Express, and the chat service before using AI chat. For generation, also run MS2 on port 8002 and MS3 on port 8003. See docs/GENERATION_PIPELINE.md for the complete setup and environment variables. The frontend calls Express, not the Python microservices directly.
 
 ## API overview
 
@@ -271,8 +272,9 @@ Internal endpoints used by the Chat Service are mounted under `/internal/ms1`:
 
 - `GET /internal/ms1/conversations/:projectId`
 - `POST /internal/ms1/messages`
+- `POST /internal/ms1/specifications`
 
-**Security note:** the internal microservice routes currently do not enforce service-to-service authentication. They are development-stage endpoints and must be protected before exposing the application to production traffic.
+Internal MS1 persistence, MS1 generation, MS2 planning, MS3 generation, and Express upload endpoints validate the shared x-internal-service-key header. Configure the same secret in Express and all Python services. Health endpoints remain public.
 
 ## LLM response shape
 
@@ -311,6 +313,7 @@ The assistant's `content` is stored as the message body. The complete structured
 - [Architecture decisions](docs/Decisions.md)
 - [API contracts](docs/API_CONTRACTS.md)
 - [Migration notes](MIGRATION.md)
+- [Generation pipeline setup and contracts](docs/GENERATION_PIPELINE.md)
 - [High-level design documents](docs/HLD/)
 
 ## License
