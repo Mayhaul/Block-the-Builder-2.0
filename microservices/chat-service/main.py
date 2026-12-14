@@ -310,62 +310,84 @@ if __name__ == "__main__":
 
 
 def _component_list_from_blueprint(blueprint: dict, specification: dict) -> list[dict]:
-    raw_components = blueprint.get("components") if isinstance(blueprint, dict) else None
+    """
+    Convert the approved semantic blueprint into the strict MS2 component contract.
+
+    Do not fall back to specification.components: that field is intentionally a
+    lightweight list of labels for the editor, not a geometry-ready blueprint.
+    """
+    raw_components = blueprint.get("components")
     if not isinstance(raw_components, list) or not raw_components:
-        raw_components = specification.get("components", [])
+        raise HTTPException(
+            status_code=400,
+            detail="The blueprint must contain a non-empty components array of detailed component objects."
+        )
 
     components = []
-    for index, item in enumerate(raw_components, start=1):
-        if isinstance(item, str):
-            name = item.strip()
-            details = {}
-        elif isinstance(item, dict):
-            details = item
-            name = str(
-                details.get("component_name")
-                or details.get("name")
-                or details.get("title")
-                or details.get("type")
-                or f"Component {index}"
-            ).strip()
-        else:
-            continue
+    component_ids = set()
 
-        if not name:
-            continue
+    for index, details in enumerate(raw_components, start=1):
+        if not isinstance(details, dict):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Blueprint component {index} must be an object, not a name string."
+            )
 
-        description = str(
-            details.get("description")
-            or details.get("purpose")
-            or details.get("role")
-            or f"{name}, a component of the {specification.get('type', 'Minecraft structure')}."
-        )
-        dimensions = details.get("dimensions")
+        name = str(
+            details.get("component_name")
+            or details.get("name")
+            or details.get("title")
+            or ""
+        ).strip()
+        description = str(details.get("description") or details.get("purpose") or "").strip()
+        geometry = str(details.get("geometry") or details.get("shape") or "").strip()
+        component_id = str(details.get("component_id") or details.get("id") or "").strip()
+
+        if not name or not description or not geometry or not component_id:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Blueprint component {index} is incomplete. "
+                    "Every component requires component_id, component_name, description, and geometry."
+                )
+            )
+        if component_id in component_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Blueprint contains duplicate component_id '{component_id}'."
+            )
+        component_ids.add(component_id)
+
+        dimensions = details.get("dimensions", {})
         if not isinstance(dimensions, dict):
-            dimensions = {}
+            raise HTTPException(
+                status_code=400,
+                detail=f"Dimensions for blueprint component '{component_id}' must be an object."
+            )
 
-        component = {
-            "component_id": str(details.get("component_id") or details.get("id") or f"component-{index}"),
+        normalized_dimensions = {}
+        for key, value in dimensions.items():
+            if key not in {"width", "height", "length", "radius", "diameter", "depth"}:
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid {key} for blueprint component '{component_id}'. Dimensions must be positive numbers."
+                )
+            normalized_dimensions[key] = value
+
+        components.append({
+            "component_id": component_id,
             "component_name": name,
             "description": description,
-            "geometry": str(details.get("geometry") or details.get("shape") or ""),
+            "geometry": geometry,
             "aliases": details.get("aliases") if isinstance(details.get("aliases"), list) else [],
-            "dimensions": {
-                key: value for key, value in dimensions.items()
-                if key in {"width", "height", "length", "radius", "diameter", "depth"}
-                and isinstance(value, (int, float)) and not isinstance(value, bool)
-            },
+            "dimensions": normalized_dimensions,
             "anchors": details.get("anchors") if isinstance(details.get("anchors"), dict) else {},
             "dependencies": details.get("dependencies") if isinstance(details.get("dependencies"), list) else [],
             "constraints": details.get("constraints") if isinstance(details.get("constraints"), list) else [],
-        }
-        components.append(component)
+        })
 
-    if not components:
-        raise HTTPException(
-            status_code=400,
-            detail="The approved blueprint does not contain any usable components."
-        )
     return components
 
 
