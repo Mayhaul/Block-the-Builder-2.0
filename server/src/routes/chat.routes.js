@@ -133,7 +133,7 @@ router.post('/messages', async (req, res, next) => {
                 messageId: userMessage._id.toString(),
                 content: messageContent
             },
-            { timeout: 90000 }
+            { timeout: 90000, headers: process.env.INTERNAL_SERVICE_KEY ? { 'x-internal-service-key': process.env.INTERNAL_SERVICE_KEY } : {} }
         );
 
         return res.status(201).json({
