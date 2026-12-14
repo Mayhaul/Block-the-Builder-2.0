@@ -90,12 +90,15 @@ class LineArgs(StrictModel):
     primitive: Literal["line"]
     start: Vector3
     end: Vector3
+    thickness: float = Field(default=1, gt=0)
 
 
 class BezierArgs(StrictModel):
     primitive: Literal["bezier"]
     points: list[Vector3] = Field(min_length=2)
     closed: bool = False
+    thickness: float = Field(default=1, gt=0)
+    resolution: int = Field(default=32, ge=2, le=512)
 
 
 class TubeAlongArgs(StrictModel):
@@ -109,17 +112,22 @@ class DiskArgs(StrictModel):
     radius: float = Field(gt=0)
     center: Vector3 = (0, 0, 0)
     normal: Vector3 = (0, 1, 0)
+    thickness: float = Field(default=1, gt=0)
 
 
 class PlaneArgs(StrictModel):
     primitive: Literal["plane"]
     point: Vector3
     normal: Vector3
+    u_extent: float = Field(default=32, gt=0)
+    v_extent: float = Field(default=32, gt=0)
+    thickness: float = Field(default=1, gt=0)
 
 
 class TriangleArgs(StrictModel):
     primitive: Literal["triangle"]
     points: tuple[Vector3, Vector3, Vector3]
+    thickness: float = Field(default=1, gt=0)
 
 
 PrimitiveCall = Annotated[
