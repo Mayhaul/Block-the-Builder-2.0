@@ -1,6 +1,6 @@
 # Block the Builder 2.0
 
-> Design Minecraft structures through an AI architectural assistant. Describe what you want to build, refine the design through conversation, and work toward a structured build specification and an eventually generated Minecraft schematic.
+Design Minecraft structures through an AI architectural assistant. Refine a specification through conversation, then generate a Minecraft schematic through a hierarchical three-microservice pipeline.
 
 **Block the Builder 2.0 (BTB)** is being developed as an AI-powered Minecraft structure design and generation platform. The application includes project and conversation management, AI-assisted specifications, retrieval-grounded geometry planning, Nucleation schematic generation, and Express-owned Cloudinary artifact storage. The generation pipeline is implemented as MS1 → MS2 → MS3.
 
@@ -47,12 +47,19 @@ BTB uses a **hierarchical microservices architecture**. The React client communi
                      Express Application
                       /       |        \
                      /        |         \
-                MongoDB   Chat Service   (future)
-                           FastAPI       Geometry Service
-                           LangChain     Builder Service
+                MongoDB   MS1 Chat Service
+                           FastAPI + LangChain
                               |
                               v
-                            Groq
+                         MS2 Geometry Service
+                         FastAPI + Chroma + Groq
+                              |
+                              v
+                         MS3 Python Generator
+                         FastAPI + Nucleation
+                              |
+                              v
+                    Express Multer → Cloudinary
 ```
 
 ### Service responsibilities
@@ -89,8 +96,8 @@ The evolving architectural rationale is documented in [docs/Decisions.md](docs/D
 
 1. **Hierarchical microservices:** downstream services are orchestrated through the application flow rather than exposed as unrelated client-facing services.
 2. **Technology separation:** Express handles the main application API; FastAPI provides a Python environment suited to LangChain and AI workloads.
-3. **Design quality strategy:** conversational refinement, self-evaluation, specialized generation tools, and retrieval from design references are intended to improve generated structures.
-4. **Persistence ownership:** Express owns database persistence. A future builder service is expected to upload generated artifacts and return a storage reference for Express to persist.
+3. **Geometry planning:** MS2 retrieves Nucleation API documentation from Chroma and uses one LLM to produce a Pydantic-validated spatial plan.
+4. **Persistence ownership:** Express owns database persistence and Cloudinary credentials. MS3 sends the generated schematic to Express through a Multer endpoint; Express returns the Cloudinary reference.
 5. **Component-based generation:** a high-level blueprint is intended to be decomposed into components before geometry planning and block generation.
 6. **Schema design:** MongoDB schemas are designed around project, conversation, specification, and generation-job relationships.
 7. **Request-scoped memory:** conversation context is rebuilt per request from the selected project's persisted messages to avoid sharing mutable global memory between users or projects.
@@ -140,9 +147,9 @@ These decisions describe the intended architecture and current implementation bo
 │       ├── models/             # Mongoose models
 │       └── routes/             # Public and internal API routes
 ├── microservices/
-│   ├── chat-service/           # FastAPI + LangChain + Groq
-│   ├── geometry-service/       # Planned geometry service
-│   └── python-generator/       # Planned schematic builder
+│   ├── chat-service/           # MS1: FastAPI + LangChain + Groq
+│   ├── geometry-service/       # MS2: Chroma-grounded spatial planner
+│   └── python-generator/       # MS3: Nucleation schematic generator
 ├── docs/
 │   ├── Decisions.md            # Architecture decision log
 │   ├── API_CONTRACTS.md        # API contract documentation
@@ -156,7 +163,7 @@ These decisions describe the intended architecture and current implementation bo
 ### Prerequisites
 
 - Node.js and npm
-- Python 3.10+ (use a version supported by the installed dependencies)
+- Python 3.12+ for the current Nucleation wheel
 - MongoDB, local or hosted
 - A Groq API key
 
@@ -182,6 +189,10 @@ Create a `.env` file in `server/` and configure the variables used by the server
 MONGO_URI=your_mongodb_connection_string
 SESSION_SECRET=replace_with_a_long_random_secret
 CHAT_SERVICE_URL=http://localhost:8001
+INTERNAL_SERVICE_KEY=the_same_long_random_secret_used_by_all_microservices
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
 The database configuration reads the MongoDB connection string from the server environment. Keep real credentials out of version control.
@@ -192,7 +203,7 @@ Start the server using the repository's configured entry point:
 node src/server.js
 ```
 
-The Express server listens on port `8080`.
+The Express server listens on port `8080`. The Cloudinary values and `INTERNAL_SERVICE_KEY` are server-only secrets.
 
 ### 3. Configure the chat microservice
 
