@@ -485,7 +485,13 @@ async def generate_from_approved_blueprint(request: dict = Body(...), x_internal
         "project_id": project_id,
         "job_id": job_id,
         "structure_name": str(specification.get("name") or specification.get("type") or "Minecraft structure"),
+        "structure_description": structure_description,
         "plan": result["plan"],
+        "generation_settings": {
+            "dimensions": dimensions,
+            "complexity": specification.get("complexity", "Medium"),
+            "output_format": "schem",
+        },
         "materials": {},
         "default_material": default_material,
     }
