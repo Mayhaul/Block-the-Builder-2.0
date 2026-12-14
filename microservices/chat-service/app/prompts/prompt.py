@@ -37,7 +37,7 @@ Return ONLY one valid JSON object with exactly these top-level fields:
 
 SPECIFICATION CONTRACT:
 - If no structure is being designed, specification=null and specificationUpdated=false.
-- Otherwise return the COMPLETE specification with name, type, style, dimensions {width,height,length}, complexity, materials, components, instructions.
+- Otherwise return the COMPLETE specification with name, type, style, dimensions {{width,height,length}}, complexity, materials, components, instructions.
 - Dimensions are JSON integers. Unknown dimensions are 0. Width/length are non-negative. Height is 0..384.
 - materials and components in the specification are arrays of strings.
 - Preserve saved values unless explicitly changed or a suggestion is accepted.
