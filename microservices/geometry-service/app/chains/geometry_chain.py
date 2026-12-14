@@ -70,18 +70,18 @@ async def generate_spatial_plan(request: GeometryPlanRequest) -> SpatialPlan:
         )
         component_documents.append([
             document.page_content
-            for document in vector_store.similarity_search(query, k=3)
+            for document in vector_store.similarity_search(query, k=2)
         ])
 
     # Round-robin the ranked results so every architectural component gets
     # relevant API context before any one component consumes the prompt budget.
     planned_docs: list[str] = []
     seen_docs: set[str] = set()
-    for rank in range(3):
+    for rank in range(2):
         for documents in component_documents:
             if rank < len(documents):
                 document = documents[rank]
-                if document not in seen_docs and len(planned_docs) < 18:
+                if document not in seen_docs and len(planned_docs) < 12:
                     seen_docs.add(document)
                     planned_docs.append(document)
 
