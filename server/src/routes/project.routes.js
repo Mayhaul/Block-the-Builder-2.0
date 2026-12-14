@@ -31,7 +31,10 @@ const projectDTO = (project, specification = null, latestGeneration = null) => (
         status: latestGeneration.status,
         currentStage: latestGeneration.currentStage,
         dimensions: latestGeneration.artifact?.dimensions || specification?.dimensions || null,
-        minecraftVersion: latestGeneration.artifact?.minecraftVersion || null
+        minecraftVersion: latestGeneration.artifact?.minecraftVersion || null,
+        downloadUrl: latestGeneration.artifact?.secureUrl || null,
+        fileName: latestGeneration.artifact?.filename || null,
+        fileSize: latestGeneration.artifact?.fileSize || null
     } : null,
     status: latestGeneration?.status || 'draft',
     createdAt: project.createdAt,
