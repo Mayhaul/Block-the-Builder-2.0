@@ -94,11 +94,13 @@ def _make_shape(Shape, call: dict, offset):
     if primitive == "bezier":
         import json
         points = [_translated(v, offset) for v in call["points"]]
-        return Shape.bezier(points, f("thickness"), int(call.get("resolution", 32)))
+        flattened = [coordinate for point in points for coordinate in point]
+        return Shape.bezier(flattened, f("thickness"), int(call.get("resolution", 32)))
     if primitive == "tube_along":
         from nucleation import Curve3D
         points = [_translated(v, offset) for v in call["points"]]
-        curve = Curve3D.from_points(points, False)
+        flattened = [coordinate for point in points for coordinate in point]
+        curve = Curve3D.from_points(flattened, False)
         return Shape.tube_along(curve, f("radius"))
     if primitive == "disk":
         return Shape.disk(*(p("center") if "center" in call else list(offset)), f("radius"), *call.get("normal", [0, 1, 0]), f("thickness"))
