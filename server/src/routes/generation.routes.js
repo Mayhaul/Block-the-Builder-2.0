@@ -64,10 +64,34 @@ router.post('/', async (req, res, next) => {
         const savedBlueprintComponents = Array.isArray(savedBlueprint?.components)
             ? savedBlueprint.components
             : [];
-        // Keep the user's approved component list authoritative, while retaining
-        // semantic details from the chat blueprint for components that still match.
-        const approvedComponents = specification.components.map((component) => {
-            const name = String(component).trim();
+        // The specification editor stores component labels as strings, but MS1/MS2
+        // require every blueprint component to be a structured object. Preserve any
+        // matching semantic blueprint object and normalize unmatched editor labels.
+        const usedComponentIds = new Set();
+        const toComponentId = (name) => {
+            const base = name
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '') || 'component';
+            let candidate = base;
+            let suffix = 2;
+            while (usedComponentIds.has(candidate)) {
+                candidate = `${base}-${suffix++}`;
+            }
+            return candidate;
+        };
+
+        const approvedComponents = specification.components.map((component, index) => {
+            const name = String(
+                typeof component === 'string'
+                    ? component
+                    : component?.component_name || component?.name || component?.title || ''
+            ).trim();
+
+            if (!name) {
+                throw new Error(`Approved specification component ${index + 1} has no name.`);
+            }
+
             const matchingBlueprintComponent = savedBlueprintComponents.find((item) => {
                 const candidate = typeof item === 'string'
                     ? item
@@ -75,16 +99,51 @@ router.post('/', async (req, res, next) => {
                 return String(candidate || '').trim().toLowerCase() === name.toLowerCase();
             });
 
-            return matchingBlueprintComponent && typeof matchingBlueprintComponent === 'object'
-                && !Array.isArray(matchingBlueprintComponent)
-                ? { ...matchingBlueprintComponent, component_name: name, name }
-                : name;
+            const source = matchingBlueprintComponent &&
+                typeof matchingBlueprintComponent === 'object' &&
+                !Array.isArray(matchingBlueprintComponent)
+                ? matchingBlueprintComponent
+                : typeof component === 'object' && component !== null && !Array.isArray(component)
+                    ? component
+                    : {};
+
+            const componentId = String(
+                source.component_id || source.id || toComponentId(name)
+            ).trim();
+            if (!componentId || usedComponentIds.has(componentId)) {
+                throw new Error(`Approved specification component "${name}" has a missing or duplicate component ID.`);
+            }
+            usedComponentIds.add(componentId);
+
+            return {
+                component_id: componentId,
+                component_name: name,
+                description: String(
+                    source.description ||
+                    source.purpose ||
+                    `${name} forming part of the ${specification.name || specification.type || 'structure'}.`
+                ),
+                geometry: String(
+                    source.geometry ||
+                    source.shape ||
+                    `Build the ${name} as a distinct architectural component, preserving its recognizable shape and its relationship to the overall structure.`
+                ),
+                dimensions: source.dimensions && typeof source.dimensions === 'object' && !Array.isArray(source.dimensions)
+                    ? source.dimensions
+                    : {},
+                aliases: Array.isArray(source.aliases) ? source.aliases : [],
+                anchors: source.anchors && typeof source.anchors === 'object' && !Array.isArray(source.anchors)
+                    ? source.anchors
+                    : {},
+                dependencies: Array.isArray(source.dependencies) ? source.dependencies : [],
+                constraints: Array.isArray(source.constraints) ? source.constraints : []
+            };
         });
+
         const blueprint = (
             savedBlueprint &&
             typeof savedBlueprint === 'object' &&
-            !Array.isArray(savedBlueprint) &&
-            savedBlueprintComponents.length > 0
+            !Array.isArray(savedBlueprint)
         ) ? { ...savedBlueprint, components: approvedComponents } : {
             name: specification.name || specification.type || 'Minecraft structure',
             description: [
@@ -92,7 +151,7 @@ router.post('/', async (req, res, next) => {
                 specification.type,
                 specification.instructions
             ].filter(Boolean).join(' '),
-            components: specification.components
+            components: approvedComponents
         };
 
         specification.status = 'approved';
