@@ -24,6 +24,7 @@ class PlannedComponent(StrictModel):
     component_id: str
     component_name: str
     primitive_call: dict[str, Any]
+    material: str | None = None
     position: tuple[float, float, float]
     relative_to: str | None = None
     placement_relation: str
@@ -123,7 +124,10 @@ def generate_schematic(request: GenerationRequest, output_path: Path):
     schematic = Schematic.create(request.structure_name)
     for component in request.plan.components:
         call = component.primitive_call
-        material = request.materials.get(component.component_id, request.default_material)
+        material = component.material or request.materials.get(component.component_id) or request.default_material
+        material = str(material).strip().lower().replace(" ", "_")
+        if ":" not in material:
+            material = f"minecraft:{material}"
         shape = _make_shape(Shape, call, component.position)
         BuildingTool.fill(schematic, shape, Brush.solid(material))
     schematic.save_to_file(str(output_path))
