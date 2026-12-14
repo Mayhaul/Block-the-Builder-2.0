@@ -7,6 +7,8 @@ from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from app.prompts.systemprompt import SYSTEM_PROMPT
 from dotenv import load_dotenv
 import os
+import hmac
+from fastapi import Header
 from app.chains.chain import chain
 
 load_dotenv()
@@ -361,8 +363,11 @@ def _component_list_from_blueprint(blueprint: dict, specification: dict) -> list
 
 
 @app.post("/ms1/generate")
-async def generate_from_approved_blueprint(request: dict = Body(...)):
-    """Receive an approved design from Express and delegate spatial planning to MS2."""
+async def generate_from_approved_blueprint(request: dict = Body(...), x_internal_service_key: str | None = Header(default=None)):
+    """Receive an approved design from Express and delegate MS2 then MS3."""
+    expected_key = os.getenv("INTERNAL_SERVICE_KEY", "")
+    if not expected_key or not x_internal_service_key or not hmac.compare_digest(expected_key, x_internal_service_key):
+        raise HTTPException(status_code=401, detail="Unauthorized internal service request.")
     project_id = request.get("projectId")
     specification = request.get("specification")
     blueprint = request.get("blueprint")
